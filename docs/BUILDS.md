@@ -29,7 +29,7 @@ Windows cannot be bundled from macOS. The same source is built on `windows-lates
 gh run download <run-id> -n desktop-windows-latest
 ```
 
-CI also builds the macOS bundle on `macos-13` (Intel); the Apple Silicon `.app`/`.dmg` are built locally from this repository.
+CI builds the Windows installers; the macOS `.app`/`.dmg` are built locally from this repository.
 
 ## Android
 

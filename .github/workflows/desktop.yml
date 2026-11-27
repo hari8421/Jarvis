@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-13, windows-latest]
+        os: [windows-latest]
     defaults:
       run:
         shell: bash
@@ -45,13 +45,6 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
-
-      # Xcode and its Command Line Tools ship preinstalled on macOS runners.
-      - name: Check macOS Tauri prerequisites
-        if: runner.os == 'macOS'
-        run: |
-          xcode-select -p
-          echo "Xcode Command Line Tools are available; no additional install needed."
 
       # GitHub-hosted Windows images already include WebView2 and the MSVC
       # workload. Verify them, and install only if a runner is missing either.
