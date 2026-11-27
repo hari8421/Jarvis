@@ -23,7 +23,13 @@ hdiutil create -volname JARVIS -srcfolder "$APP" -ov -format UDZO "$OUT"
 
 ## Windows
 
-Windows cannot be bundled from macOS. The same source is built on `windows-latest` by `.github/workflows/desktop.yml`; download `desktop-windows-latest` from the Actions run for `.msi` / `.exe` installers.
+Windows cannot be bundled from macOS. The same source is built on `windows-latest` by `.github/workflows/desktop.yml`; the run produces `JARVIS_0.1.0_x64-setup.exe` (NSIS) and `JARVIS_0.1.0_x64_en-US.msi`. Download them with:
+
+```bash
+gh run download <run-id> -n desktop-windows-latest
+```
+
+CI also builds the macOS bundle on `macos-13` (Intel); the Apple Silicon `.app`/`.dmg` are built locally from this repository.
 
 ## Android
 
@@ -47,5 +53,5 @@ Signed release APK/AAB is a Phase 4 task.
 | macOS `.app` | Pass |
 | macOS `.dmg` | Pass via direct `hdiutil` fallback |
 | Android unit tests + debug APK | Pass |
-| Windows installer | CI only (not buildable on this macOS host) |
+| Windows `.msi` + `.exe` installers | Pass via CI (`desktop-windows-latest` artifact) |
 | OpenAPI + JSON Schema lint | Pass |

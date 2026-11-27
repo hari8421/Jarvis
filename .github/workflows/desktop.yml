@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        os: [macos-13, windows-latest]
     defaults:
       run:
         shell: bash
@@ -46,7 +46,7 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
 
-      # Xcode and its Command Line Tools ship preinstalled on macos-14 runners.
+      # Xcode and its Command Line Tools ship preinstalled on macOS runners.
       - name: Check macOS Tauri prerequisites
         if: runner.os == 'macOS'
         run: |
