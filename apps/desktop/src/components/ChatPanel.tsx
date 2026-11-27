@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "../lib/api";
+import type { ChatMessage, ModelInfo } from "../types";
+
+interface Props {
+  onActionsChanged: () => void;
+}
+
+export function ChatPanel({ onActionsChanged }: Props) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [model, setModel] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    Promise.all([api.listModels(), api.getSettings()])
+      .then(([result, current]) => {
+        setModels(result.models);
+        setModel(
+          current.model ||
+            result.models.find((entry) => entry.loaded)?.id ||
+            result.models[0]?.id ||
+            "",
+        );
+      })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)));
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    const history = messages.filter((message) => message.role === "user" || message.role === "assistant");
+    setMessages((current) => [...current, { role: "user", content: text }]);
+    setInput("");
+    setBusy(true);
+    setError("");
+    try {
+      const response = await api.chat(text, history, model || undefined);
+      setMessages((current) => [...current, response.message]);
+      if (response.action_required) onActionsChanged();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel chat-panel">
+      <header className="panel-head">
+        <div>
+          <h2>Agent</h2>
+          <p>Local model with approval-gated tools</p>
+        </div>
+        <select
+          aria-label="Model"
+          className="select compact"
+          value={model}
+          onChange={(event) => setModel(event.target.value)}
+        >
+          <option value="">Auto</option>
+          {models.map((entry) => (
+            <option key={`${entry.provider}-${entry.id}`} value={entry.id}>
+              {entry.name}
+              {entry.loaded ? " · loaded" : ""}
+            </option>
+          ))}
+        </select>
+      </header>
+
+      <div className="chat-log">
+        {messages.length === 0 && (
+          <p className="empty">Ask JARVIS to summarize tasks, fetch news, or scrape a page.</p>
+        )}
+        {messages.map((message, index) => (
+          <div key={`${index}-${message.role}`} className={`bubble ${message.role}`}>
+            <span className="bubble-role">{message.role}</span>
+            <p>{message.content}</p>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+
+      {error && <p className="error">{error}</p>}
+      <div className="composer">
+        <input
+          aria-label="Message"
+          value={input}
+          placeholder="Ask JARVIS…"
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <button type="button" className="button primary" disabled={busy} onClick={() => void send()}>
+          {busy ? "Thinking…" : "Send"}
+        </button>
+      </div>
+    </section>
+  );
+}

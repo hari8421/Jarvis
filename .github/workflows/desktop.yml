@@ -1,0 +1,120 @@
+name: Desktop
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'apps/desktop/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'packages/contracts/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      # Xcode and its Command Line Tools ship preinstalled on macos-14 runners.
+      - name: Check macOS Tauri prerequisites
+        if: runner.os == 'macOS'
+        run: |
+          xcode-select -p
+          echo "Xcode Command Line Tools are available; no additional install needed."
+
+      # GitHub-hosted Windows images already include WebView2 and the MSVC
+      # workload. Verify them, and install only if a runner is missing either.
+      - name: Ensure Windows Tauri prerequisites
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $webviewKeys = @(
+            'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+            'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+            'HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          )
+          $hasWebView2 = $false
+          foreach ($key in $webviewKeys) {
+            if (Test-Path $key) {
+              $pv = (Get-ItemProperty -Path $key -Name pv -ErrorAction SilentlyContinue).pv
+              if ($pv) {
+                Write-Host "WebView2 Runtime $pv detected."
+                $hasWebView2 = $true
+                break
+              }
+            }
+          }
+          if (-not $hasWebView2) {
+            Write-Host 'WebView2 Runtime not detected; installing via Chocolatey.'
+            choco install webview2runtime -y --no-progress
+          }
+
+          $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $vswhere = Join-Path $programFilesX86 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (Test-Path $vswhere) {
+            $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if ($vsPath) {
+              Write-Host "MSVC build tools detected: $vsPath"
+            } else {
+              Write-Host 'MSVC toolset not detected; installing Visual Studio Build Tools.'
+              choco install visualstudio2022buildtools -y --no-progress --package-parameters '--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive'
+            }
+          } else {
+            Write-Warning 'vswhere.exe not found; verify Visual Studio Build Tools are installed.'
+          }
+
+      - name: Install desktop dependencies
+        run: npm ci || npm install
+
+      - name: Typecheck and lint
+        run: npm run check
+
+      - name: Frontend tests
+        run: npm run test
+
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Tauri bundle
+        run: npm run tauri build
+
+      - name: Upload desktop bundle (${{ matrix.os }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: apps/desktop/src-tauri/target/release/bundle/**
+          if-no-files-found: ignore
+          retention-days: 14

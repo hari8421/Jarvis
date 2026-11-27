@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Jarvis avatar">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
+      <stop offset="0%" stop-color="#0b2733"/>
+      <stop offset="46%" stop-color="#06131d"/>
+      <stop offset="100%" stop-color="#01050a"/>
+    </radialGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9bfaff"/>
+      <stop offset="45%" stop-color="#35d7f2"/>
+      <stop offset="100%" stop-color="#0b7fa8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d2b38" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#04101a" stop-opacity="0.98"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <clipPath id="round"><rect x="0" y="0" width="1024" height="1024" rx="224"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <circle cx="512" cy="430" r="330" fill="#1ee9ff" opacity="0.10" filter="url(#soft)"/>
+
+    <!-- faint grid -->
+    <g stroke="#4fe7ff" stroke-opacity="0.07" stroke-width="2">
+      <path d="M0 190H1024M0 350H1024M0 510H1024M0 670H1024M0 830H1024"/>
+      <path d="M190 0V1024M350 0V1024M510 0V1024M670 0V1024M830 0V1024"/>
+    </g>
+
+    <!-- orbital rings -->
+    <g fill="none" stroke="url(#cyan)" filter="url(#glow)">
+      <circle cx="512" cy="470" r="326" stroke-opacity="0.28" stroke-width="3" stroke-dasharray="6 18"/>
+      <circle cx="512" cy="470" r="272" stroke-opacity="0.55" stroke-width="5" stroke-dasharray="190 70 28 70" transform="rotate(-24 512 470)"/>
+      <circle cx="512" cy="470" r="222" stroke-opacity="0.22" stroke-width="2"/>
+      <path d="M186 470a326 326 0 0 1 92-226" stroke-opacity="0.8" stroke-width="8" stroke-linecap="round"/>
+      <path d="M838 470a326 326 0 0 1-92 226" stroke-opacity="0.8" stroke-width="8" stroke-linecap="round"/>
+    </g>
+
+    <!-- node ticks -->
+    <g fill="#8ff6ff" filter="url(#glow)">
+      <circle cx="512" cy="144" r="8"/>
+      <circle cx="739" cy="243" r="6"/>
+      <circle cx="839" cy="470" r="8"/>
+      <circle cx="739" cy="697" r="6"/>
+      <circle cx="512" cy="796" r="8"/>
+      <circle cx="285" cy="697" r="6"/>
+      <circle cx="185" cy="470" r="8"/>
+      <circle cx="285" cy="243" r="6"/>
+    </g>
+
+    <!-- head silhouette -->
+    <path d="M512 226c-112 0-188 82-188 202 0 46 12 86 33 119-52 28-83 74-92 137h494c-9-63-40-109-92-137 21-33 33-73 33-119 0-120-76-202-188-202Z"
+          fill="url(#glass)" stroke="#3fe3ff" stroke-opacity="0.45" stroke-width="3"/>
+    <path d="M369 397c24-80 77-124 143-124s119 44 143 124c-38 29-89 45-143 45s-105-16-143-45Z"
+          fill="#031019" stroke="#5deaff" stroke-opacity="0.35" stroke-width="2"/>
+
+    <!-- visor -->
+    <path d="M346 414c44-34 101-52 166-52s122 18 166 52c-9 62-67 103-166 103s-157-41-166-103Z"
+          fill="#041a26" stroke="url(#cyan)" stroke-width="5" filter="url(#glow)"/>
+    <path d="M386 422c35-22 78-34 126-34s91 12 126 34c-13 36-59 60-126 60s-113-24-126-60Z"
+          fill="#0a3d4d" opacity="0.75"/>
+    <g stroke="#a6fbff" stroke-width="4" stroke-linecap="round" filter="url(#glow)">
+      <path d="M412 437c28-16 62-24 100-24s72 8 100 24"/>
+      <path d="M438 466c22 10 47 15 74 15s52-5 74-15"/>
+    </g>
+    <g fill="#c9ffff" filter="url(#glow)">
+      <circle cx="450" cy="438" r="7"/>
+      <circle cx="574" cy="438" r="7"/>
+    </g>
+
+    <!-- lower face / jaw lines -->
+    <g fill="none" stroke="#37d9f2" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round">
+      <path d="M430 555c22 19 52 29 82 29s60-10 82-29"/>
+      <path d="M463 599c16 9 32 13 49 13s33-4 49-13"/>
+      <path d="M512 584v52"/>
+    </g>
+
+    <!-- shoulders / core -->
+    <path d="M268 844c22-72 77-112 145-132 32 25 65 38 99 38s67-13 99-38c68 20 123 60 145 132v180H268V844Z"
+          fill="#04121c" stroke="#2fd8f2" stroke-opacity="0.35" stroke-width="3"/>
+    <circle cx="512" cy="805" r="34" fill="#062935" stroke="url(#cyan)" stroke-width="4" filter="url(#glow)"/>
+    <circle cx="512" cy="805" r="12" fill="#a9fbff" filter="url(#glow)"/>
+    <g stroke="#2fd8f2" stroke-opacity="0.35" stroke-width="3">
+      <path d="M338 872h-90M686 872h90M384 930h-70M640 930h70"/>
+    </g>
+
+    <!-- corner brackets -->
+    <g fill="none" stroke="#8ff6ff" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round">
+      <path d="M62 160V96h64M962 160V96h-64M62 864v64h64M962 864v64h-64"/>
+    </g>
+  </g>
+</svg>

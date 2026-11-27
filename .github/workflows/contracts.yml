@@ -1,0 +1,40 @@
+name: Contracts
+
+on:
+  push:
+    paths:
+      - 'packages/contracts/**'
+      - '.github/workflows/contracts.yml'
+  pull_request:
+    paths:
+      - 'packages/contracts/**'
+      - '.github/workflows/contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Warnings (for example missing 4XX responses) do not fail Redocly lint
+      # by default; errors do. See docs/CI.md.
+      - name: Lint OpenAPI 3.1 contract
+        run: npx --yes @redocly/cli@latest lint packages/contracts/openapi.yaml
+
+      # ajv-cli treats a bare `{}` as a file path, and `{}` would also fail the
+      # schema's required `messages`. Compile the schema, then validate a
+      # minimal valid chat envelope. See docs/CI.md.
+      - name: Validate JSON Schema and sample envelope
+        run: |
+          npx --yes ajv-cli@latest compile --spec=draft2020 -s packages/contracts/schema.json
+          npx --yes ajv-cli@latest validate --spec=draft2020 -s packages/contracts/schema.json -d '{"messages":[{"role":"user","content":"ping"}]}'

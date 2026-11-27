@@ -1,0 +1,179 @@
+# JARVIS
+
+A personal assistant that lives at the bottom of your screen, learns with you, keeps your tasks and reminders straight, scrapes pages you ask about, and delivers important tech news — powered by your own local models.
+
+> **Status:** Phase 1 MVP implemented and verified. The dock now includes a walking avatar triggered by due reminders and scheduled tasks, and LM Studio's currently loaded model (e.g. `qwen/qwen3.5-9b`) is auto-selected. The repository contains the Tauri desktop hub, Kotlin Android companion, shared API contract, avatar assets, CI, and docs. Desktop checks, Rust tests, the full Android build, and contract lint all pass locally. Windows installers are produced by CI from the same source. See [ROADMAP](docs/ROADMAP.md).
+
+---
+
+## What it does
+
+| Capability | Description |
+| --- | --- |
+| **Always-available dock** | A transparent, always-on-top strip at the bottom of the screen that cycles through useful cards; a walking avatar crosses above it when something is due. |
+| **Walking avatar** | Reminders and scheduled tasks make the avatar walk across the bottom of the screen with a message bubble. Use **Settings → Test walk** to preview it. |
+| **Chat with local models** | Auto-detects **Ollama** (`11434`) and **LM Studio** (`1234`), prefers the model currently loaded in the runner, and lets you switch models. |
+| **Tasks & reminders** | Create, complete, schedule, and review tasks. Due items notify you, walk the avatar, and require confirmation to create. |
+| **Learning companion** | Suggests a short learning prompt during each "system walk-through" pulse. |
+| **Tech news** | Pulls high-signal stories from the Hacker News API and summarizes them with your local model. |
+| **Web scraping** | Fetches a URL and extracts title, description, and readable text for the model. |
+| **Tool-using agent** | The local model can call tools (`news`, `scrape`, `list_tasks`, `add_task`, `set_reminder`, etc.). Mutating tools require an explicit confirmation. |
+| **Android companion** | Native Kotlin app using the same local bridge: chat, tasks, reminders, news, settings. |
+| **Boot launch** | Desktop autostart via Tauri plugin; Android re-arms reminders after boot. |
+
+### Safety model
+
+**Read + suggest, confirm actions.** Jarvis may read pages, fetch news, list tasks, and inspect non-sensitive system info freely. It will **ask before** creating/completing tasks, setting reminders, or opening URLs. You can approve or deny any proposed action from the UI.
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────── Your machine ───────────────────────────┐
+│                                                                     │
+│  ┌──────────────────────┐        ┌──────────────────────────────┐  │
+│  │ Tauri desktop app    │        │ Local model runners           │  │
+│  │  React dock/dashboard│        │  Ollama  :11434               │  │
+│  │  Rust service layer  │───────▶│  LM Studio :1234              │  │
+│  └──────────┬───────────┘        └──────────────────────────────┘  │
+│             │ 127.0.0.1:17890 (local bridge)                       │
+│             ▼                                                       │
+│  ┌──────────────────────┐        ┌──────────────────────────────┐  │
+│  │ SQLite store         │        │ Android companion (LAN/Wi-Fi) │  │
+│  │ tasks/reminders/settings      │  Kotlin + Compose             │  │
+│  └──────────────────────┘        └──────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+The desktop app is the **hub**. It owns the model providers, the local bridge, the scheduler, and the database. The Android app is a companion that talks to the hub over your LAN or directly to a local runner you configure.
+
+Detailed docs: [ARCHITECTURE](docs/ARCHITECTURE.md), [AGENT PROTOCOL](docs/AGENT_PROTOCOL.md), [USER GUIDE](docs/USER_GUIDE.md), [BUILDS](docs/BUILDS.md), [CI](docs/CI.md), [TECH STACK](TECH_STACK.md).
+
+---
+
+## Repository layout
+
+```
+assets/avatar/            Vector + raster Jarvis avatar
+apps/desktop/             Tauri v2 app (React TS frontend + Rust backend)
+apps/android/             Kotlin/Compose Android companion
+packages/contracts/       Shared OpenAPI + JSON schema
+docs/                     Architecture, protocol, setup, roadmap, privacy
+.github/workflows/        macOS, Windows, Android CI
+```
+
+---
+
+## Quick start
+
+### Prerequisites
+
+- **Node.js 20+** and npm
+- **Rust 1.78+** (`rustup`), plus platform Tauri prerequisites:
+  - macOS: Xcode / Command Line Tools
+  - Windows: Microsoft C++ Build Tools + WebView2 Runtime
+- **Android Studio** with Android SDK 35+ and JDK 17+ (for the Android app)
+- Optional but recommended: [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) with a model downloaded
+
+Full setup notes: [docs/SETUP.md](docs/SETUP.md).
+
+### Desktop (macOS / Windows)
+
+```bash
+cd apps/desktop
+npm install
+npm run tauri dev
+```
+
+Production bundle:
+
+```bash
+npm run tauri build
+```
+
+The dock starts at the bottom center. Click it to open the dashboard. Use `⌘/Ctrl + Shift + J` to toggle the dashboard. If LM Studio is open with a model loaded, that model is selected automatically; you can confirm it in **Settings → Model override**.
+
+### Android
+
+1. Open `apps/android` in Android Studio.
+2. Let Gradle sync, then run the `app` configuration on a device or emulator.
+3. In **Settings**, enter the desktop bridge address, e.g. `http://192.168.1.20:17890`.
+
+Build from CLI once the Gradle wrapper is present:
+
+```bash
+cd apps/android
+./gradlew assembleDebug
+```
+
+### Local bridge
+
+The desktop app serves a local HTTP bridge on `127.0.0.1:17890` by default. See [packages/contracts/openapi.yaml](packages/contracts/openapi.yaml) for every endpoint.
+
+Health check:
+
+```bash
+curl http://127.0.0.1:17890/health
+```
+
+Preview the walking avatar over HTTP (also available from **Settings → Test walk**):
+
+```bash
+curl -X POST http://127.0.0.1:17890/api/walk \
+  -H 'content-type: application/json' \
+  -d '{"message":"Standing by","kind":"test"}'
+```
+
+The most recent cue is available at `GET /api/walk/last`.
+
+---
+
+## Configuration
+
+Settings are stored locally in SQLite and editable in the dashboard:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `provider` | `auto` | `auto`, `ollama`, or `lm_studio` |
+| `ollama_base_url` | `http://127.0.0.1:11434` | Ollama endpoint |
+| `lm_studio_base_url` | `http://127.0.0.1:1234` | LM Studio OpenAI-compatible endpoint |
+| `model` | currently loaded model | Active model id; blank uses the loaded model automatically |
+| `pulse_seconds` | `60` | Interval between bottom-dock cards |
+| `notifications` | `true` | Show reminders and important pulse alerts |
+| `autostart` | `true` | Launch at login |
+| `bridge_port` | `17890` | Local/Android bridge port |
+| `bridge_expose_lan` | `false` | Bind `0.0.0.0` instead of `127.0.0.1` |
+
+Environment overrides: `JARVIS_BRIDGE_PORT`, `JARVIS_PULSE_SECONDS`, `JARVIS_LOG_LEVEL`.
+
+> Keep `bridge_expose_lan` off unless you are on a trusted network. There is no authentication in Phase 1; Phase 2 adds a pairing token. See [PRIVACY](docs/PRIVACY.md).
+
+---
+
+## Roadmap
+
+- [x] Phase 0 — architecture, contracts, docs, avatar, CI skeleton
+- [x] Phase 1 — functional desktop MVP (dock, walking avatar, chat, tools, tasks, news, bridge)
+- [ ] Phase 2 — Android companion parity + authenticated pairing
+- [ ] Phase 3 — learning plans, richer scrapers, calendar, inbox triage, voice
+- [ ] Phase 4 — signed installers, auto-update, plugin marketplace
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the detailed breakdown.
+
+---
+
+## Contributing
+
+This is a personal-product repo, but clean contributions are welcome:
+
+1. Create a branch.
+2. Keep desktop changes in `apps/desktop`, Android changes in `apps/android`, shared contracts in `packages/contracts`.
+3. Run `npm run check` in `apps/desktop` and `./gradlew test` in `apps/android`.
+4. Update docs when behavior changes.
+
+---
+
+## License
+
+Personal use by default. Add a license file if you want to share it publicly.

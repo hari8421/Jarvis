@@ -1,0 +1,87 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  ActionResult,
+  ChatMessage,
+  ChatResponse,
+  ModelsResponse,
+  NewsItem,
+  OkResult,
+  PendingAction,
+  PulseItem,
+  Reminder,
+  ScrapeResult,
+  Settings,
+  SystemInfo,
+  Task,
+} from "../types";
+
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+async function call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!isTauri()) {
+    throw new Error("JARVIS desktop runtime is not available in this browser preview.");
+  }
+  return invoke<T>(command, args);
+}
+
+export const api = {
+  chat(message: string, history: ChatMessage[], model?: string): Promise<ChatResponse> {
+    return call("chat", { message, history, model: model ?? null, provider: null });
+  },
+  listModels(): Promise<ModelsResponse> {
+    return call("list_models");
+  },
+  listTasks(): Promise<Task[]> {
+    return call("list_tasks");
+  },
+  createTask(title: string, notes?: string, dueAt?: string): Promise<Task> {
+    return call("create_task", { title, notes: notes ?? null, due_at: dueAt ?? null });
+  },
+  completeTask(id: string): Promise<Task> {
+    return call("complete_task", { id });
+  },
+  listReminders(): Promise<Reminder[]> {
+    return call("list_reminders");
+  },
+  createReminder(title: string, remindAt: string): Promise<Reminder> {
+    return call("create_reminder", { title, remind_at: remindAt });
+  },
+  getNews(): Promise<NewsItem[]> {
+    return call("get_news");
+  },
+  scrapeUrl(url: string): Promise<ScrapeResult> {
+    return call("scrape_url", { url });
+  },
+  getPulse(): Promise<PulseItem | null> {
+    return call("get_pulse");
+  },
+  pendingActions(): Promise<PendingAction[]> {
+    return call("pending_actions");
+  },
+  approveAction(id: string): Promise<ActionResult> {
+    return call("approve_action", { id });
+  },
+  denyAction(id: string): Promise<OkResult> {
+    return call("deny_action", { id });
+  },
+  getSettings(): Promise<Settings> {
+    return call("get_settings");
+  },
+  updateSettings(settings: Settings): Promise<Settings> {
+    return call("update_settings", { settings });
+  },
+  getSystemInfo(): Promise<SystemInfo> {
+    return call("get_system_info");
+  },
+  toggleDashboard(): Promise<boolean> {
+    return call("toggle_dashboard");
+  },
+  quitApp(): Promise<void> {
+    return call("quit_app");
+  },
+  testWalk(): Promise<OkResult> {
+    return call("test_walk");
+  },
+};

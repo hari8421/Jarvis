@@ -1,0 +1,655 @@
+openapi: 3.1.0
+info:
+  title: Jarvis Local Bridge API
+  version: 0.1.0
+  description: Shared contract between the Tauri desktop hub and the Android companion.
+  license:
+    name: Personal Use
+    identifier: LicenseRef-Personal
+security: []
+servers:
+  - url: http://127.0.0.1:17890
+    description: Local desktop bridge
+
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Liveness check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /api/models:
+    get:
+      operationId: listModels
+      summary: List models from detected providers
+      responses:
+        '200':
+          description: Models
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, models]
+                properties:
+                  provider:
+                    $ref: '#/components/schemas/ProviderKind'
+                  models:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModelInfo'
+
+  /api/chat:
+    post:
+      operationId: chat
+      summary: Chat with the local model through the agent loop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Chat response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /api/tasks:
+    get:
+      operationId: listTasks
+      summary: List tasks
+      responses:
+        '200':
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+    post:
+      operationId: createTask
+      summary: Create a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+
+  /api/tasks/{id}/complete:
+    post:
+      operationId: completeTask
+      summary: Complete a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Completed task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/reminders:
+    get:
+      operationId: listReminders
+      summary: List reminders
+      responses:
+        '200':
+          description: Reminders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reminder'
+    post:
+      operationId: createReminder
+      summary: Create a reminder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReminderRequest'
+      responses:
+        '201':
+          description: Created reminder
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+
+  /api/news:
+    get:
+      operationId: getNews
+      summary: Get important tech news
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 8
+            minimum: 1
+            maximum: 30
+      responses:
+        '200':
+          description: Tech news
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsItem'
+
+  /api/scrape:
+    post:
+      operationId: scrapeUrl
+      summary: Scrape a web page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScrapeRequest'
+      responses:
+        '200':
+          description: Scraped page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScrapeResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/pulse:
+    get:
+      operationId: currentPulse
+      summary: Get the current dock pulse card
+      responses:
+        '200':
+          description: Current dock card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PulseItem'
+
+  /api/walk:
+    post:
+      operationId: triggerWalk
+      summary: Make the avatar walk across the bottom dock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalkRequest'
+      responses:
+        '200':
+          description: Walk queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/walk/last:
+    get:
+      operationId: lastWalk
+      summary: Get the most recent walking cue (null when none)
+      responses:
+        '200':
+          description: Last walk event
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/WalkEvent'
+                  - type: 'null'
+
+  /api/actions:
+    get:
+      operationId: pendingActions
+      summary: List pending action confirmations
+      responses:
+        '200':
+          description: Pending confirmations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PendingAction'
+
+  /api/actions/{id}/approve:
+    post:
+      operationId: approveAction
+      summary: Approve a pending action
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Action result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/actions/{id}/deny:
+    post:
+      operationId: denyAction
+      summary: Deny a pending action
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Denied
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+
+  /api/settings:
+    get:
+      operationId: getSettings
+      summary: Get app settings
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+    put:
+      operationId: updateSettings
+      summary: Update app settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      responses:
+        '200':
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+
+  /api/system-info:
+    get:
+      operationId: systemInfo
+      summary: Get non-sensitive system info
+      responses:
+        '200':
+          description: Non-sensitive system info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemInfo'
+
+components:
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Model runner unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Health:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        version:
+          type: string
+
+    ProviderKind:
+      type: string
+      enum: [auto, ollama, lm_studio, none]
+
+    ModelInfo:
+      type: object
+      required: [id, provider, name]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+          enum: [ollama, lm_studio]
+        name:
+          type: string
+        size:
+          type: string
+          description: Human-readable size when provided by runner
+        loaded:
+          type: boolean
+          description: True when this model is currently loaded in the local runner
+
+    WalkRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        title:
+          type: string
+        kind:
+          type: string
+          enum: [reminder, task, test]
+
+    WalkEvent:
+      type: object
+      required: [id, kind, title, message, created_at]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [reminder, task, test]
+        title:
+          type: string
+        message:
+          type: string
+        due_at:
+          type: integer
+          format: int64
+        created_at:
+          type: integer
+          format: int64
+
+    ChatMessage:
+      type: object
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant, system, tool]
+        content:
+          type: string
+
+    ChatRequest:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        model:
+          type: string
+          description: Optional model id; defaults to configured model
+        provider:
+          $ref: '#/components/schemas/ProviderKind'
+
+    ActionRequired:
+      type: object
+      required: [id, tool, description]
+      properties:
+        id:
+          type: string
+        tool:
+          type: string
+        description:
+          type: string
+
+    ChatResponse:
+      type: object
+      required: [message, action_required]
+      properties:
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+        action_required:
+          oneOf:
+            - $ref: '#/components/schemas/ActionRequired'
+            - type: 'null'
+        model:
+          type: string
+        provider:
+          type: string
+
+    Task:
+      type: object
+      required: [id, title, completed, created_at]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+        due_at:
+          type: string
+          format: date-time
+        completed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    CreateTaskRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        notes:
+          type: string
+        due_at:
+          type: string
+          format: date-time
+
+    Reminder:
+      type: object
+      required: [id, title, remind_at, delivered]
+      properties:
+        id:
+          type: string
+        task_id:
+          type: string
+        title:
+          type: string
+        remind_at:
+          type: string
+          format: date-time
+        delivered:
+          type: boolean
+
+    CreateReminderRequest:
+      type: object
+      required: [title, remind_at]
+      properties:
+        task_id:
+          type: string
+        title:
+          type: string
+        remind_at:
+          type: string
+          format: date-time
+
+    NewsItem:
+      type: object
+      required: [title, url]
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        score:
+          type: integer
+        age_hours:
+          type: number
+        source:
+          type: string
+
+    ScrapeRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+
+    ScrapeResult:
+      type: object
+      required: [url, text]
+      properties:
+        url:
+          type: string
+        final_url:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        text:
+          type: string
+        truncated:
+          type: boolean
+
+    PulseItem:
+      type: object
+      required: [kind, title, body]
+      properties:
+        kind:
+          type: string
+          enum: [task, learning, news, system, idle]
+        title:
+          type: string
+        body:
+          type: string
+        action_label:
+          type: string
+
+    PendingAction:
+      type: object
+      required: [id, tool, description, expires_at]
+      properties:
+        id:
+          type: string
+        tool:
+          type: string
+        args:
+          type: object
+          additionalProperties: true
+        description:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    ActionResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+
+    Settings:
+      type: object
+      properties:
+        provider:
+          $ref: '#/components/schemas/ProviderKind'
+        ollama_base_url:
+          type: string
+        lm_studio_base_url:
+          type: string
+        model:
+          type: string
+        pulse_seconds:
+          type: integer
+          minimum: 10
+          maximum: 3600
+        notifications:
+          type: boolean
+        autostart:
+          type: boolean
+        bridge_port:
+          type: integer
+        bridge_expose_lan:
+          type: boolean
+
+    SystemInfo:
+      type: object
+      required: [os, arch, hostname]
+      properties:
+        os:
+          type: string
+        arch:
+          type: string
+        hostname:
+          type: string
+        memory_mb:
+          type: integer
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
