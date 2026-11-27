@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 - Shared OpenAPI 3.1 bridge contract and JSON schema
 - Architecture, agent protocol, privacy, setup, CI, and decision docs
 - Locally generated Jarvis vector avatar and raster/icon exports
+- Red-and-gold Iron Man–style armored avatar used by the dock and walking cues
 - GitHub Actions workflows for desktop, Android, and contract validation
 - Helper scripts for bootstrap, checks, and desktop development
 - Desktop dock, dashboard, provider auto-detection, agent tool loop, rotating scheduler

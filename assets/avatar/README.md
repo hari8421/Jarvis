@@ -11,7 +11,11 @@ The avatar is a locally generated vector illustration — no external image serv
 | `../icons/128x128.png`, `../icons/128x128@2x.png`, `../icons/32x32.png` | Tauri icon set |
 | `../icons/tray-icon.png` | Monochrome menu-bar/tray icon |
 
-Color palette: deep navy `#01050a` / `#06131d`, cyan `#35d7f2`, ice `#9bfaff`, soft glow `#1ee9ff`.
+The current design is an original red-and-gold armored helmet with glowing white eyes and a blue arc reactor — an Iron Man–inspired look, drawn locally rather than copied from any official artwork.
+
+Color palette: armor red `#e4232b` / `#a20d18`, gold `#ffcc55` / `#d48a14`, dark background `#1a0809` / `#050305`, reactor ice `#bdf6ff`.
+
+The same artwork is copied to `apps/desktop/src/assets/` for the dock and walking avatar. App icons in `../icons/` are a separate monochrome HUD mark and were not changed.
 
 To regenerate raster sizes:
 

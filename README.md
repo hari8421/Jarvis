@@ -11,7 +11,7 @@ A personal assistant that lives at the bottom of your screen, learns with you, k
 | Capability | Description |
 | --- | --- |
 | **Always-available dock** | A transparent, always-on-top strip at the bottom of the screen that cycles through useful cards; a walking avatar crosses above it when something is due. |
-| **Walking avatar** | Reminders and scheduled tasks make the avatar walk across the bottom of the screen with a message bubble. Use **Settings → Test walk** to preview it. |
+| **Walking avatar** | An original red-and-gold Iron Man–style armored helmet walks across the bottom of the screen with a message bubble when reminders or scheduled tasks are due. Use **Settings → Test walk** to preview it. |
 | **Chat with local models** | Auto-detects **Ollama** (`11434`) and **LM Studio** (`1234`), prefers the model currently loaded in the runner, and lets you switch models. |
 | **Tasks & reminders** | Create, complete, schedule, and review tasks. Due items notify you, walk the avatar, and require confirmation to create. |
 | **Learning companion** | Suggests a short learning prompt during each "system walk-through" pulse. |

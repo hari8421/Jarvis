@@ -1,98 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Jarvis avatar">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="JARVIS armored avatar">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
-      <stop offset="0%" stop-color="#0b2733"/>
-      <stop offset="46%" stop-color="#06131d"/>
-      <stop offset="100%" stop-color="#01050a"/>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0%" stop-color="#4a1410"/>
+      <stop offset="42%" stop-color="#1a0809"/>
+      <stop offset="100%" stop-color="#050305"/>
     </radialGradient>
-    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#9bfaff"/>
-      <stop offset="45%" stop-color="#35d7f2"/>
-      <stop offset="100%" stop-color="#0b7fa8"/>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff744d"/>
+      <stop offset="36%" stop-color="#e4232b"/>
+      <stop offset="72%" stop-color="#a20d18"/>
+      <stop offset="100%" stop-color="#59040e"/>
     </linearGradient>
-    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0d2b38" stop-opacity="0.96"/>
-      <stop offset="100%" stop-color="#04101a" stop-opacity="0.98"/>
+    <linearGradient id="redDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a51219"/>
+      <stop offset="100%" stop-color="#3d050b"/>
     </linearGradient>
-    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="12" result="blur"/>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff2bd"/>
+      <stop offset="28%" stop-color="#ffcc55"/>
+      <stop offset="64%" stop-color="#d48a14"/>
+      <stop offset="100%" stop-color="#824906"/>
+    </linearGradient>
+    <radialGradient id="reactor" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="38%" stop-color="#bdf6ff"/>
+      <stop offset="72%" stop-color="#26bde8"/>
+      <stop offset="100%" stop-color="#0a5c8a" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="9" result="blur"/>
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="28"/>
+      <feGaussianBlur stdDeviation="30"/>
     </filter>
     <clipPath id="round"><rect x="0" y="0" width="1024" height="1024" rx="224"/></clipPath>
   </defs>
 
   <g clip-path="url(#round)">
     <rect width="1024" height="1024" fill="url(#bg)"/>
-    <circle cx="512" cy="430" r="330" fill="#1ee9ff" opacity="0.10" filter="url(#soft)"/>
+    <circle cx="512" cy="420" r="340" fill="#ff3b1e" opacity="0.14" filter="url(#soft)"/>
 
-    <!-- faint grid -->
-    <g stroke="#4fe7ff" stroke-opacity="0.07" stroke-width="2">
+    <!-- faint tech grid -->
+    <g stroke="#ffba70" stroke-opacity="0.06" stroke-width="2">
       <path d="M0 190H1024M0 350H1024M0 510H1024M0 670H1024M0 830H1024"/>
       <path d="M190 0V1024M350 0V1024M510 0V1024M670 0V1024M830 0V1024"/>
     </g>
 
-    <!-- orbital rings -->
-    <g fill="none" stroke="url(#cyan)" filter="url(#glow)">
-      <circle cx="512" cy="470" r="326" stroke-opacity="0.28" stroke-width="3" stroke-dasharray="6 18"/>
-      <circle cx="512" cy="470" r="272" stroke-opacity="0.55" stroke-width="5" stroke-dasharray="190 70 28 70" transform="rotate(-24 512 470)"/>
-      <circle cx="512" cy="470" r="222" stroke-opacity="0.22" stroke-width="2"/>
-      <path d="M186 470a326 326 0 0 1 92-226" stroke-opacity="0.8" stroke-width="8" stroke-linecap="round"/>
-      <path d="M838 470a326 326 0 0 1-92 226" stroke-opacity="0.8" stroke-width="8" stroke-linecap="round"/>
+    <!-- halo rings -->
+    <g fill="none" stroke="url(#gold)" opacity="0.38">
+      <circle cx="512" cy="450" r="330" stroke-width="3" stroke-dasharray="6 18"/>
+      <circle cx="512" cy="450" r="278" stroke-width="5" stroke-dasharray="180 70 26 70" transform="rotate(-24 512 450)"/>
+      <circle cx="512" cy="450" r="226" stroke-width="2"/>
     </g>
 
-    <!-- node ticks -->
-    <g fill="#8ff6ff" filter="url(#glow)">
-      <circle cx="512" cy="144" r="8"/>
-      <circle cx="739" cy="243" r="6"/>
-      <circle cx="839" cy="470" r="8"/>
-      <circle cx="739" cy="697" r="6"/>
-      <circle cx="512" cy="796" r="8"/>
-      <circle cx="285" cy="697" r="6"/>
-      <circle cx="185" cy="470" r="8"/>
-      <circle cx="285" cy="243" r="6"/>
-    </g>
+    <!-- neck and shoulders -->
+    <path d="M430 708h164v126H430z" fill="#25080a" stroke="url(#gold)" stroke-opacity="0.55" stroke-width="4"/>
+    <path d="M212 1024c18-104 84-168 190-198l110 62 110-62c106 30 172 94 190 198H212Z"
+          fill="url(#redDark)" stroke="url(#gold)" stroke-opacity="0.65" stroke-width="5"/>
+    <path d="M400 828l112 62 112-62-30 196H430L400 828Z"
+          fill="#150708" stroke="url(#gold)" stroke-opacity="0.6" stroke-width="4"/>
+    <path d="M252 944l88-46M772 944l-88-46M330 1000l60-34M694 1000l-60-34"
+          stroke="url(#gold)" stroke-opacity="0.45" stroke-width="5" stroke-linecap="round"/>
 
-    <!-- head silhouette -->
-    <path d="M512 226c-112 0-188 82-188 202 0 46 12 86 33 119-52 28-83 74-92 137h494c-9-63-40-109-92-137 21-33 33-73 33-119 0-120-76-202-188-202Z"
-          fill="url(#glass)" stroke="#3fe3ff" stroke-opacity="0.45" stroke-width="3"/>
-    <path d="M369 397c24-80 77-124 143-124s119 44 143 124c-38 29-89 45-143 45s-105-16-143-45Z"
-          fill="#031019" stroke="#5deaff" stroke-opacity="0.35" stroke-width="2"/>
+    <!-- glowing arc reactor -->
+    <circle cx="512" cy="900" r="58" fill="#06161d" stroke="url(#gold)" stroke-width="8"/>
+    <circle cx="512" cy="900" r="39" fill="url(#reactor)" filter="url(#glow)"/>
+    <circle cx="512" cy="900" r="13" fill="#ffffff" filter="url(#glow)"/>
 
-    <!-- visor -->
-    <path d="M346 414c44-34 101-52 166-52s122 18 166 52c-9 62-67 103-166 103s-157-41-166-103Z"
-          fill="#041a26" stroke="url(#cyan)" stroke-width="5" filter="url(#glow)"/>
-    <path d="M386 422c35-22 78-34 126-34s91 12 126 34c-13 36-59 60-126 60s-113-24-126-60Z"
-          fill="#0a3d4d" opacity="0.75"/>
-    <g stroke="#a6fbff" stroke-width="4" stroke-linecap="round" filter="url(#glow)">
-      <path d="M412 437c28-16 62-24 100-24s72 8 100 24"/>
-      <path d="M438 466c22 10 47 15 74 15s52-5 74-15"/>
-    </g>
-    <g fill="#c9ffff" filter="url(#glow)">
-      <circle cx="450" cy="438" r="7"/>
-      <circle cx="574" cy="438" r="7"/>
-    </g>
+    <!-- helmet dome -->
+    <path d="M512 168c-150 0-244 104-244 258 0 70 16 126 44 168v74c0 68 66 116 200 138 134-22 200-70 200-138v-74c28-42 44-98 44-168 0-154-94-258-244-258Z"
+          fill="url(#red)" stroke="url(#gold)" stroke-width="6"/>
+    <path d="M512 168v136" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+    <path d="M352 216c48-30 102-46 160-46s112 16 160 46"
+          fill="none" stroke="#ffd684" stroke-opacity="0.5" stroke-width="5" stroke-linecap="round"/>
 
-    <!-- lower face / jaw lines -->
-    <g fill="none" stroke="#37d9f2" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round">
-      <path d="M430 555c22 19 52 29 82 29s60-10 82-29"/>
-      <path d="M463 599c16 9 32 13 49 13s33-4 49-13"/>
-      <path d="M512 584v52"/>
-    </g>
+    <!-- temple panels -->
+    <path d="M268 400c-8 58-4 112 16 156l68-36-16-188c-28 14-50 38-68 68Z" fill="url(#gold)"/>
+    <path d="M756 400c8 58 4 112-16 156l-68-36 16-188c28 14 50 38 68 68Z" fill="url(#gold)"/>
+    <path d="M296 470l48-24M728 470l-48-24" stroke="#7a4007" stroke-opacity="0.6" stroke-width="4"/>
 
-    <!-- shoulders / core -->
-    <path d="M268 844c22-72 77-112 145-132 32 25 65 38 99 38s67-13 99-38c68 20 123 60 145 132v180H268V844Z"
-          fill="#04121c" stroke="#2fd8f2" stroke-opacity="0.35" stroke-width="3"/>
-    <circle cx="512" cy="805" r="34" fill="#062935" stroke="url(#cyan)" stroke-width="4" filter="url(#glow)"/>
-    <circle cx="512" cy="805" r="12" fill="#a9fbff" filter="url(#glow)"/>
-    <g stroke="#2fd8f2" stroke-opacity="0.35" stroke-width="3">
-      <path d="M338 872h-90M686 872h90M384 930h-70M640 930h70"/>
+    <!-- brow ridge -->
+    <path d="M292 388l104-58 116 34 116-34 104 58-28 58-192-34-192 34-28-58Z"
+          fill="url(#gold)" stroke="#6b3705" stroke-width="3"/>
+
+    <!-- eye sockets and glowing eyes -->
+    <path d="M336 432l134 22-10 54-122-18-2-58Z" fill="#120608" stroke="url(#gold)" stroke-width="4"/>
+    <path d="M688 432l-134 22 10 54 122-18 2-58Z" fill="#120608" stroke="url(#gold)" stroke-width="4"/>
+    <path d="M352 450l104 16-6 24-100-14 2-26Z" fill="#e7feff" filter="url(#glow)"/>
+    <path d="M672 450l-104 16 6 24 100-14-2-26Z" fill="#e7feff" filter="url(#glow)"/>
+
+    <!-- cheek plates -->
+    <path d="M306 520l88 34-20 96-70-52 2-78Z" fill="url(#gold)" opacity="0.9"/>
+    <path d="M718 520l-88 34 20 96 70-52-2-78Z" fill="url(#gold)" opacity="0.9"/>
+
+    <!-- faceplate -->
+    <path d="M392 522l120-18 120 18 18 132-138 80-138-80 18-132Z"
+          fill="#950d17" stroke="url(#gold)" stroke-width="5"/>
+    <path d="M512 504v158" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+    <g stroke="url(#gold)" stroke-width="5" stroke-linecap="round">
+      <path d="M446 622h132M452 650h120M462 678h100"/>
+    </g>
+    <path d="M374 654l138 80 138-80" fill="none" stroke="#ffd684" stroke-opacity="0.55" stroke-width="4"/>
+
+    <!-- jaw vents -->
+    <g stroke="#ffcf72" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round">
+      <path d="M330 606l34 18M694 606l-34 18M342 646l30 14M682 646l-30 14"/>
     </g>
 
     <!-- corner brackets -->
-    <g fill="none" stroke="#8ff6ff" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round">
+    <g fill="none" stroke="url(#gold)" stroke-opacity="0.7" stroke-width="8" stroke-linecap="round">
       <path d="M62 160V96h64M962 160V96h-64M62 864v64h64M962 864v64h-64"/>
     </g>
   </g>
