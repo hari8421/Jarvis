@@ -86,11 +86,12 @@ For a repeating schedule, add a repeat phrase in chat or in the **Repeat (option
 | `every minute`, `minutely` | Every minute |
 | `every one hour`, `hourly` | Every hour |
 | `every 5 minutes`, `every 15 minutes`, `every half hour` | Fixed sub-hour intervals |
-| `daily`, `weekly` | Once per day or week |
-| `monthly`, `quarterly`, `yearly`, `annually` | Calendar months/years |
-| `every 3 days`, `every other week`, `every 2 months` | Arbitrary intervals |
+| `every 15mins`, `every 15m`, `15mins`, `5m`, `every 2hrs`, `every 30s` | Shorthand intervals — spacing and capitals don't matter |
+| `daily`, `weekly`, `everyday` | Once per day or week |
+| `monthly`, `quarterly`, `yearly`, `annually`, `every 3mo` | Calendar months/years |
+| `every 3 days`, `every other week`, `every 2 months`, `repeat every 10 minutes` | Arbitrary intervals |
 
-For one-off timing, say `in 5 minutes`, `after 10m`, or `1 hour 30 minutes from now`. JARVIS converts those phrases to a due time instead of a recurrence, so they fire once. The schedule fields also have presets for `In 1m`, `In 5m`, `Every minute`, `Every 5m`, and `Every 15m`.
+Unrecognized repeat text shows an inline hint before you submit, and the scheduler replies with example phrases instead of a bare error. For one-off timing, say `in 5 minutes`, `after 10m`, or `1 hour 30 minutes from now`. JARVIS converts those phrases to a due time instead of a recurrence, so they fire once. The schedule fields also have presets for `In 1m`, `In 5m`, `Every minute`, `Every 5m`, and `Every 15m`.
 
 An optional due time sets the first occurrence; without one, the first occurrence is one interval from now. If the app is closed when an occurrence passes, the schedule jumps to the next future occurrence instead of replaying every missed one.
 

@@ -4,6 +4,7 @@ import {
   formatRelative,
   greeting,
   pulseHeadline,
+  recurrenceHint,
   schedulePreview,
   toDateTimeLocal,
 } from "./format";
@@ -43,5 +44,15 @@ describe("format helpers", () => {
     expect(schedulePreview("", "")).toBe("No schedule — it will be created now.");
     expect(schedulePreview("", "every hour")).toBe("Repeats every hour starting now");
     expect(schedulePreview("2026-01-01T10:30", "daily")).toContain("repeats daily");
+  });
+
+  it("gives a helpful hint for repeat phrases instead of failing silently", () => {
+    expect(recurrenceHint("every 15mins")).toBeNull();
+    expect(recurrenceHint("Every 5M.")).toBeNull();
+    expect(recurrenceHint("repeat every 10 minutes")).toBeNull();
+    expect(recurrenceHint("everyday")).toBeNull();
+    expect(recurrenceHint("15mins")).toBeNull();
+    expect(recurrenceHint("")).toBeNull();
+    expect(recurrenceHint("every 15mins blah")).toContain("Try \"every 15 minutes\"");
   });
 });

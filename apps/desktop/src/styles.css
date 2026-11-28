@@ -1137,6 +1137,13 @@ button {
   font-size: 11px;
 }
 
+.schedule-hint {
+  margin: 5px 0 0;
+  color: var(--danger);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .thinking-bubble {
   opacity: 0.9;
 }

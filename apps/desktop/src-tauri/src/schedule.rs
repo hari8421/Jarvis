@@ -17,13 +17,13 @@ pub enum RecurrenceUnit {
 impl RecurrenceUnit {
     fn from_word(word: &str) -> Option<Self> {
         match word {
-            "second" | "seconds" | "sec" | "secs" => Some(Self::Second),
-            "minute" | "minutes" | "min" | "mins" => Some(Self::Minute),
-            "hour" | "hours" | "hr" | "hrs" => Some(Self::Hour),
-            "day" | "days" => Some(Self::Day),
-            "week" | "weeks" => Some(Self::Week),
-            "month" | "months" => Some(Self::Month),
-            "year" | "years" | "yr" | "yrs" => Some(Self::Year),
+            "second" | "seconds" | "sec" | "secs" | "s" => Some(Self::Second),
+            "minute" | "minutes" | "min" | "mins" | "m" => Some(Self::Minute),
+            "hour" | "hours" | "hr" | "hrs" | "h" => Some(Self::Hour),
+            "day" | "days" | "d" => Some(Self::Day),
+            "week" | "weeks" | "w" => Some(Self::Week),
+            "month" | "months" | "mo" => Some(Self::Month),
+            "year" | "years" | "yr" | "yrs" | "y" => Some(Self::Year),
             _ => None,
         }
     }
@@ -49,7 +49,18 @@ pub struct Recurrence {
 impl Recurrence {
     /// Parse a natural-language repeat phrase. Empty phrases mean "does not repeat".
     pub fn parse(value: &str) -> Result<Option<Self>, String> {
-        let text = value.trim().to_lowercase();
+        let mut text = value.trim().to_lowercase();
+        // Be forgiving about casual typing: "every 15mins.", "Repeat every 5m", etc.
+        text = text
+            .trim_end_matches(|c: char| matches!(c, '.' | '!' | ',' | ';'))
+            .trim()
+            .to_string();
+        text = text.replace("everyday", "every day");
+        if let Some(rest) = text.strip_prefix("repeats ").or_else(|| text.strip_prefix("repeat ")) {
+            text = rest.trim().to_string();
+        }
+        let whitespace = Regex::new(r"\s+").expect("valid whitespace regex");
+        let text = whitespace.replace_all(&text, " ").to_string();
         if text.is_empty()
             || matches!(
                 text.as_str(),
@@ -84,12 +95,22 @@ impl Recurrence {
         }
 
         let count_pattern = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|other|a|an)";
-        let unit_pattern = r"(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?)";
+        let unit_pattern = r"(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|yrs?|y)";
         let numbered = Regex::new(&format!(
-            r"\b(?:every|each)\s+{count_pattern}\s+{unit_pattern}\b"
+            r"\b(?:every|each)\s*{count_pattern}\s*{unit_pattern}\b"
         ))
         .expect("valid recurrence regex");
         if let Some(captures) = numbered.captures(&text) {
+            let every = parse_count(&captures[1])?;
+            let unit = RecurrenceUnit::from_word(&captures[2])
+                .ok_or_else(|| unsupported(&text))?;
+            return Ok(Some(Self { every, unit }));
+        }
+
+        // Also accept a bare interval in the repeat field, e.g. "15mins" or "5m".
+        let bare = Regex::new(&format!(r"^{count_pattern}\s*{unit_pattern}$"))
+            .expect("valid recurrence regex");
+        if let Some(captures) = bare.captures(&text) {
             let every = parse_count(&captures[1])?;
             let unit = RecurrenceUnit::from_word(&captures[2])
                 .ok_or_else(|| unsupported(&text))?;
@@ -245,20 +266,22 @@ fn parse_count(word: &str) -> Result<u32, String> {
         "eleven" => 11,
         "twelve" => 12,
         "other" => 2,
-        digits => digits.parse::<u32>().map_err(|_| unsupported(digits))?,
+        digits => digits.parse::<u32>().map_err(|_| {
+            format!("\"{digits}\" is not an interval I understand. Use a number from 1 to 1000, like \"every 15 minutes\".")
+        })?,
     };
     if parsed == 0 {
-        return Err("Repeat interval must be at least 1.".to_string());
+        return Err("The repeat interval must be at least 1. Try \"every minute\".".to_string());
     }
     if parsed > 1000 {
-        return Err("Repeat interval must be 1000 or less.".to_string());
+        return Err("The repeat interval must be 1000 or less. Try \"every 500 days\".".to_string());
     }
     Ok(parsed)
 }
 
 fn unsupported(value: &str) -> String {
     format!(
-        "Unsupported repeat schedule \"{value}\". Try \"every 15 minutes\", \"hourly\", \"daily\", \"weekly\", \"monthly\", or \"yearly\"."
+        "I couldn't understand the repeat schedule \"{value}\". Try \"every 15 minutes\", \"every 15mins\", \"every 5m\", \"hourly\", \"daily\", \"weekly\", \"monthly\", or \"yearly\"."
     )
 }
 
@@ -279,6 +302,17 @@ mod tests {
         let cases = [
             ("every one hour", 1, RecurrenceUnit::Hour),
             ("every 15 mins", 15, RecurrenceUnit::Minute),
+            ("every 15mins", 15, RecurrenceUnit::Minute),
+            ("Every 15MINS.", 15, RecurrenceUnit::Minute),
+            ("every15mins", 15, RecurrenceUnit::Minute),
+            ("every 5m", 5, RecurrenceUnit::Minute),
+            ("every 2hrs", 2, RecurrenceUnit::Hour),
+            ("every 30s", 30, RecurrenceUnit::Second),
+            ("every 3mo", 3, RecurrenceUnit::Month),
+            ("15mins", 15, RecurrenceUnit::Minute),
+            ("5m", 5, RecurrenceUnit::Minute),
+            ("repeat every 10 minutes", 10, RecurrenceUnit::Minute),
+            ("everyday", 1, RecurrenceUnit::Day),
             ("hourly", 1, RecurrenceUnit::Hour),
             ("daily", 1, RecurrenceUnit::Day),
             ("weekly", 1, RecurrenceUnit::Week),
@@ -299,7 +333,10 @@ mod tests {
         }
         assert!(Recurrence::parse("").unwrap().is_none());
         assert!(Recurrence::parse("once").unwrap().is_none());
-        assert!(Recurrence::parse("whenever").is_err());
+        let error = Recurrence::parse("whenever").expect_err("invalid phrase");
+        assert!(error.contains("whenever"));
+        assert!(error.contains("every 15mins"));
+        assert!(error.contains("hourly"));
     }
 
     #[test]
@@ -331,6 +368,10 @@ mod tests {
             .expect("recurrence");
         assert_eq!(normalized, "every 2 months");
         assert_eq!(Recurrence::parse(&normalized).unwrap().unwrap().every, 2);
+        assert_eq!(
+            Recurrence::normalize(Some("every 15mins")).unwrap(),
+            Some("every 15 minutes".to_string())
+        );
     }
 
     #[test]

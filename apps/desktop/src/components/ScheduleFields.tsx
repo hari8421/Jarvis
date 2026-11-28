@@ -1,4 +1,4 @@
-import { schedulePreview, toDateTimeLocal } from "../lib/format";
+import { recurrenceHint, schedulePreview, toDateTimeLocal } from "../lib/format";
 
 interface Props {
   idPrefix: string;
@@ -37,6 +37,7 @@ export function ScheduleFields({
 }: Props) {
   const dueId = `${idPrefix}-due`;
   const repeatId = `${idPrefix}-repeat`;
+  const repeatHint = recurrenceHint(recurrence);
 
   return (
     <div className="schedule-block">
@@ -59,7 +60,7 @@ export function ScheduleFields({
           aria-label={`${idPrefix} repeat schedule`}
           value={recurrence}
           disabled={disabled}
-          placeholder="every hour, daily, monthly…"
+          placeholder="every 15mins, hourly, daily…"
           onChange={(event) => onRecurrenceChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") onSubmit?.();
@@ -189,6 +190,11 @@ export function ScheduleFields({
       <p className="schedule-preview" aria-live="polite">
         {schedulePreview(due, recurrence)}
       </p>
+      {repeatHint && (
+        <p className="schedule-hint" role="status">
+          {repeatHint}
+        </p>
+      )}
     </div>
   );
 }

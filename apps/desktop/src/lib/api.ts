@@ -24,6 +24,8 @@ async function call<T>(command: string, args: Record<string, unknown> = {}): Pro
   if (!isTauri()) {
     throw new Error("JARVIS desktop runtime is not available in this browser preview.");
   }
+  // Tauri v2 maps Rust snake_case parameters to camelCase keys on the JS side.
+  // Keep every key here camelCase or the command rejects it as "missing required key".
   return invoke<T>(command, args);
 }
 
@@ -43,7 +45,7 @@ export const api = {
     });
   },
   analyzeAttachment(name: string, mime: string, dataBase64: string): Promise<AttachmentContext> {
-    return call("analyze_attachment", { name, mime, data_base64: dataBase64 });
+    return call("analyze_attachment", { name, mime, dataBase64 });
   },
   listModels(): Promise<ModelsResponse> {
     return call("list_models");
@@ -60,7 +62,7 @@ export const api = {
     return call("create_task", {
       title,
       notes: notes ?? null,
-      due_at: dueAt ?? null,
+      dueAt: dueAt ?? null,
       recurrence: recurrence ?? null,
     });
   },
@@ -73,7 +75,7 @@ export const api = {
   createReminder(title: string, remindAt?: string, recurrence?: string): Promise<Reminder> {
     return call("create_reminder", {
       title,
-      remind_at: remindAt ?? null,
+      remindAt: remindAt ?? null,
       recurrence: recurrence ?? null,
     });
   },

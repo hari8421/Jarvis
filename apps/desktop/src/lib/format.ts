@@ -43,6 +43,29 @@ export function toDateTimeLocal(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+const REPEAT_ALIASES = new Set([
+  "minutely", "hourly", "daily", "every day", "each day", "weekly", "biweekly", "bi-weekly",
+  "fortnightly", "monthly", "bimonthly", "bi-monthly", "quarterly", "semiannually",
+  "semi-annually", "yearly", "annually", "every year", "every half hour", "half hourly",
+  "every quarter hour", "none", "no", "off", "never", "once", "one time", "one-off", "one off",
+]);
+const REPEAT_PATTERN =
+  /^(?:(?:every|each)\s*)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|other|a|an)\s*(?:seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mo|years?|yrs?|y)$/;
+
+/** Friendly inline guidance before a bad repeat phrase reaches the scheduler. */
+export function recurrenceHint(value?: string): string | null {
+  const raw = value?.trim() ?? "";
+  if (!raw) return null;
+  const normalized = raw
+    .toLowerCase()
+    .replace(/[.,!;]+$/, "")
+    .replace(/\s+/g, " ")
+    .replace(/everyday/g, "every day")
+    .replace(/^(?:repeats?)\s+/, "");
+  if (REPEAT_ALIASES.has(normalized) || REPEAT_PATTERN.test(normalized)) return null;
+  return `I couldn't understand "${raw}". Try "every 15 minutes", "every 15mins", "hourly", or "daily".`;
+}
+
 export function schedulePreview(due?: string, recurrence?: string): string {
   const repeat = recurrence?.trim() ?? "";
   const when = due?.trim() ?? "";
