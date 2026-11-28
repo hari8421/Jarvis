@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import avatar from "../assets/jarvis-avatar.png";
+import avatar from "../assets/jarvis-cinematic.jpg";
 import { usePulse } from "../hooks/usePulse";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import { api } from "../lib/api";

@@ -7,7 +7,14 @@ export function useTauriEvent<T>(event: string, handler: (payload: T) => void): 
   handlerRef.current = handler;
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri()) {
+      // Browser previews can simulate Tauri events with a custom DOM event.
+      const browserHandler = (incoming: Event) => {
+        handlerRef.current((incoming as CustomEvent<T>).detail);
+      };
+      window.addEventListener(`jarvis:${event}`, browserHandler);
+      return () => window.removeEventListener(`jarvis:${event}`, browserHandler);
+    }
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     listen<T>(event, (incoming) => handlerRef.current(incoming.payload)).then(

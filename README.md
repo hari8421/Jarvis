@@ -11,7 +11,7 @@ A personal assistant that lives at the bottom of your screen, learns with you, k
 | Capability | Description |
 | --- | --- |
 | **Always-available dock** | A transparent, always-on-top strip at the bottom of the screen that cycles through useful cards; a walking avatar crosses above it when something is due. |
-| **Walking avatar** | An original red-and-gold armored assistant greets you on launch, breathes, turns its head, blinks, and walks with coordinated arm/leg swings when reminders or scheduled tasks are due. The dock portrait glows and scans; the walking figure has an aura, trail, and speech waves. Expand **Settings → Test walk** to preview it. |
+| **Walking avatar** | A cinematic red-and-gold armored assistant greets you on launch, breathes, turns its head, blinks, and walks with coordinated arm/leg swings when reminders or scheduled tasks are due. The dock portrait glows and scans; the walking figure has an aura, trail, and speech waves. The figure is sized to fit fully inside the dock window. Expand **Settings → Test walk** to preview it. |
 | **Chat with local models** | Auto-detects **Ollama** (`11434`) and **LM Studio** (`1234`), prefers the model currently loaded in the runner, and lets you switch models. |
 | **Tasks & reminders** | Create, complete, schedule, and review tasks. One-off and repeating schedules notify you and walk the avatar; creating them requires confirmation. Repeat phrases include `every 15 minutes`, `hourly`, `daily`, `weekly`, `monthly`, and `yearly`. |
 | **Learning companion** | Suggests a short learning prompt during each "system walk-through" pulse. |

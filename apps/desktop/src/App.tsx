@@ -5,7 +5,10 @@ import { Dashboard } from "./components/Dashboard";
 import { isTauri } from "./lib/api";
 
 export default function App() {
-  const [label, setLabel] = useState<string | null>(isTauri() ? null : "main");
+  const forcedView = new URLSearchParams(window.location.search).get("view");
+  const [label, setLabel] = useState<string | null>(
+    forcedView === "dock" || forcedView === "main" ? forcedView : isTauri() ? null : "main",
+  );
 
   useEffect(() => {
     if (!isTauri()) return;

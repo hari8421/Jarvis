@@ -1,4 +1,4 @@
-import avatar from "../assets/jarvis-avatar.png";
+import avatar from "../assets/jarvis-cinematic.jpg";
 
 interface Props {
   walking?: boolean;

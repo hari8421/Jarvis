@@ -5,7 +5,8 @@ The avatar is a locally generated vector illustration — no external image serv
 | File | Use |
 | --- | --- |
 | `jarvis-avatar.svg` | Source of truth; crisp at any size |
-| `jarvis-avatar.png` | 1024×1024 raster export for UI/profile displays |
+| `jarvis-avatar.png` | 1024×1024 raster export of the vector illustration for UI/profile displays |
+| `jarvis-cinematic.jpg` | Cinematic photorealistic red-and-gold assistant portrait used by the dock, dashboard, and avatar figure |
 | `../icons/icon.icns` | macOS app icon |
 | `../icons/icon.ico` | Windows app icon |
 | `../icons/128x128.png`, `../icons/128x128@2x.png`, `../icons/32x32.png` | Tauri icon set |
