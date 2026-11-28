@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { formatDue, formatRelative } from "../lib/format";
 import type { Task } from "../types";
+import { ScheduleFields } from "./ScheduleFields";
 
 export function TasksPanel() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -91,34 +92,19 @@ export function TasksPanel() {
           disabled={saving || !title.trim()}
           onClick={() => void add()}
         >
+          {saving && <span className="button-spinner" aria-hidden="true" />}
           {saving ? "Adding…" : "Add"}
         </button>
       </div>
-      <div className="inline-form schedule-form">
-        <label htmlFor="task-due">Schedule (optional)</label>
-        <input
-          id="task-due"
-          aria-label="Task due time"
-          type="datetime-local"
-          value={due}
-          disabled={saving}
-          onChange={(event) => setDue(event.target.value)}
-        />
-      </div>
-      <div className="inline-form schedule-form">
-        <label htmlFor="task-repeat">Repeat (optional)</label>
-        <input
-          id="task-repeat"
-          aria-label="Task repeat schedule"
-          value={recurrence}
-          disabled={saving}
-          placeholder="every hour, daily, monthly, yearly…"
-          onChange={(event) => setRecurrence(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") void add();
-          }}
-        />
-      </div>
+      <ScheduleFields
+        idPrefix="task"
+        due={due}
+        recurrence={recurrence}
+        disabled={saving}
+        onDueChange={setDue}
+        onRecurrenceChange={setRecurrence}
+        onSubmit={() => void add()}
+      />
       <ul className="list">
         {tasks.length === 0 && <li className="empty">No tasks yet.</li>}
         {tasks.map((task) => (

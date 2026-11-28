@@ -970,6 +970,7 @@ button {
 
 .composer input,
 .inline-form input,
+.schedule-grid input,
 .settings-grid input,
 .settings-grid select,
 .select {
@@ -985,6 +986,7 @@ button {
 
 .composer input:focus,
 .inline-form input:focus,
+.schedule-grid input:focus,
 .settings-grid input:focus,
 .settings-grid select:focus,
 .select:focus {
@@ -1008,7 +1010,101 @@ button {
   color: var(--muted);
 }
 
+.schedule-block {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(87, 230, 255, 0.1);
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.schedule-grid label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.schedule-grid input {
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.preset-row .chip {
+  padding: 4px 9px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.schedule-preview {
+  margin: 7px 0 0;
+  color: var(--cyan);
+  font-size: 11px;
+}
+
+.thinking-bubble {
+  opacity: 0.9;
+}
+
+.thinking-bubble p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.typing-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan);
+  animation: typing-dot 1s ease-in-out infinite;
+}
+
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text);
@@ -1030,6 +1126,22 @@ button {
 .button:disabled {
   opacity: 0.55;
   cursor: wait;
+}
+
+.button-spinner {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: button-spin 0.7s linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .list {
@@ -1308,6 +1420,8 @@ input:disabled {
   .figure-voice i,
   .walk-trail,
   .walk-bubble,
+  .typing-dots i,
+  .button-spinner,
   .settings-body {
     animation: none !important;
   }

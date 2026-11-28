@@ -38,6 +38,21 @@ export function formatDue(iso?: string, now: number = Date.now()): string {
   return `Due ${date.toLocaleDateString([], { month: "short", day: "numeric" })} ${time}`;
 }
 
+export function toDateTimeLocal(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function schedulePreview(due?: string, recurrence?: string): string {
+  const repeat = recurrence?.trim() ?? "";
+  const when = due?.trim() ?? "";
+  if (!when && !repeat) return "No schedule — it will be created now.";
+  const readableWhen = when ? formatDue(when) : "";
+  if (repeat && readableWhen) return `${readableWhen} · repeats ${repeat}`;
+  if (repeat) return `Repeats ${repeat} starting now`;
+  return readableWhen;
+}
+
 export function initials(name: string): string {
   return name
     .split(/[\s._-]+/)

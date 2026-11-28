@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDue, formatRelative, greeting, pulseHeadline } from "./format";
+import {
+  formatDue,
+  formatRelative,
+  greeting,
+  pulseHeadline,
+  schedulePreview,
+  toDateTimeLocal,
+} from "./format";
 
 describe("format helpers", () => {
   it("formats relative time in compact form", () => {
@@ -29,5 +36,12 @@ describe("format helpers", () => {
     expect(formatDue(undefined)).toBe("No due time");
     expect(formatDue("nonsense")).toBe("Invalid due time");
     expect(formatDue("2026-01-01T10:30:00Z", now)).toMatch(/^Due /);
+  });
+
+  it("formats datetime-local values and previews schedules", () => {
+    expect(toDateTimeLocal(new Date(2026, 0, 1, 9, 5))).toBe("2026-01-01T09:05");
+    expect(schedulePreview("", "")).toBe("No schedule — it will be created now.");
+    expect(schedulePreview("", "every hour")).toBe("Repeats every hour starting now");
+    expect(schedulePreview("2026-01-01T10:30", "daily")).toContain("repeats daily");
   });
 });

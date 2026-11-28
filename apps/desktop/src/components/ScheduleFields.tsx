@@ -1,0 +1,149 @@
+import { schedulePreview, toDateTimeLocal } from "../lib/format";
+
+interface Props {
+  idPrefix: string;
+  due: string;
+  recurrence: string;
+  disabled?: boolean;
+  onDueChange: (value: string) => void;
+  onRecurrenceChange: (value: string) => void;
+  onSubmit?: () => void;
+}
+
+function fromNow(minutes: number): string {
+  return toDateTimeLocal(new Date(Date.now() + minutes * 60_000));
+}
+
+function tomorrowAt(hour: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(hour, 0, 0, 0);
+  return toDateTimeLocal(date);
+}
+
+export function ScheduleFields({
+  idPrefix,
+  due,
+  recurrence,
+  disabled,
+  onDueChange,
+  onRecurrenceChange,
+  onSubmit,
+}: Props) {
+  const dueId = `${idPrefix}-due`;
+  const repeatId = `${idPrefix}-repeat`;
+
+  return (
+    <div className="schedule-block">
+      <div className="schedule-grid">
+        <label htmlFor={dueId}>When (optional)</label>
+        <input
+          id={dueId}
+          aria-label={`${idPrefix} due time`}
+          type="datetime-local"
+          value={due}
+          disabled={disabled}
+          onChange={(event) => onDueChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") onSubmit?.();
+          }}
+        />
+        <label htmlFor={repeatId}>Repeat (optional)</label>
+        <input
+          id={repeatId}
+          aria-label={`${idPrefix} repeat schedule`}
+          value={recurrence}
+          disabled={disabled}
+          placeholder="every hour, daily, monthly…"
+          onChange={(event) => onRecurrenceChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") onSubmit?.();
+          }}
+        />
+      </div>
+      <div className="preset-row" aria-label="Schedule presets">
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onDueChange(fromNow(10))}
+        >
+          In 10m
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onDueChange(fromNow(60))}
+        >
+          In 1h
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onDueChange(tomorrowAt(9))}
+        >
+          Tomorrow 9 AM
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => {
+            onDueChange(tomorrowAt(9));
+            onRecurrenceChange("daily");
+          }}
+        >
+          Daily 9 AM
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("every hour")}
+        >
+          Hourly
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("daily")}
+        >
+          Daily
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("weekly")}
+        >
+          Weekly
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("monthly")}
+        >
+          Monthly
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => {
+            onDueChange("");
+            onRecurrenceChange("");
+          }}
+        >
+          Clear
+        </button>
+      </div>
+      <p className="schedule-preview" aria-live="polite">
+        {schedulePreview(due, recurrence)}
+      </p>
+    </div>
+  );
+}

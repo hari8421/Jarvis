@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { Reminder } from "../types";
+import { ScheduleFields } from "./ScheduleFields";
 
 export function RemindersPanel() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -8,6 +9,8 @@ export function RemindersPanel() {
   const [when, setWhen] = useState("");
   const [recurrence, setRecurrence] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const refresh = () => {
     api
@@ -19,20 +22,36 @@ export function RemindersPanel() {
   useEffect(refresh, []);
 
   const add = async () => {
-    const due = when ? new Date(when) : null;
+    const cleanTitle = title.trim();
     const repeat = recurrence.trim();
-    if (!title.trim() || (when && (!due || Number.isNaN(due.getTime()))) || (!when && !repeat)) {
+    if (!cleanTitle) {
+      setError("Enter a reminder message first.");
       return;
     }
+    if (!when && !repeat) {
+      setError("Pick a time or a repeat schedule.");
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
     try {
-      await api.createReminder(title.trim(), due?.toISOString(), repeat || undefined);
+      const due = when ? new Date(when) : null;
+      if (when && (!due || Number.isNaN(due.getTime()))) {
+        throw new Error("That reminder time is not valid.");
+      }
+      const created = await api.createReminder(cleanTitle, due?.toISOString(), repeat || undefined);
+      setReminders((current) => [created, ...current.filter((item) => item.id !== created.id)]);
       setTitle("");
       setWhen("");
       setRecurrence("");
-      setError("");
-      refresh();
+      setNotice(`Reminder set for “${cleanTitle}”.`);
+      void refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -49,31 +68,31 @@ export function RemindersPanel() {
           aria-label="Reminder title"
           value={title}
           placeholder="Remind me…"
+          disabled={saving}
           onChange={(event) => setTitle(event.target.value)}
-        />
-        <input
-          aria-label="Reminder time"
-          type="datetime-local"
-          value={when}
-          onChange={(event) => setWhen(event.target.value)}
-        />
-        <button type="button" className="button" onClick={() => void add()}>
-          Set
-        </button>
-      </div>
-      <div className="inline-form schedule-form">
-        <label htmlFor="reminder-repeat">Repeat (optional)</label>
-        <input
-          id="reminder-repeat"
-          aria-label="Reminder repeat schedule"
-          value={recurrence}
-          placeholder="every hour, weekly, monthly…"
-          onChange={(event) => setRecurrence(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") void add();
           }}
         />
+        <button
+          type="button"
+          className="button"
+          disabled={saving || !title.trim()}
+          onClick={() => void add()}
+        >
+          {saving && <span className="button-spinner" aria-hidden="true" />}
+          {saving ? "Setting…" : "Set"}
+        </button>
       </div>
+      <ScheduleFields
+        idPrefix="reminder"
+        due={when}
+        recurrence={recurrence}
+        disabled={saving}
+        onDueChange={setWhen}
+        onRecurrenceChange={setRecurrence}
+        onSubmit={() => void add()}
+      />
       <ul className="list">
         {reminders.length === 0 && <li className="empty">No reminders scheduled.</li>}
         {reminders.map((reminder) => (
@@ -89,7 +108,10 @@ export function RemindersPanel() {
           </li>
         ))}
       </ul>
-      {error && <p className="error">{error}</p>}
+      <p className="form-feedback" aria-live="polite">
+        {notice && <span className="success">{notice}</span>}
+        {error && <span className="error-text">{error}</span>}
+      </p>
     </section>
   );
 }

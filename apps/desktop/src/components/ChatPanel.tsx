@@ -66,7 +66,7 @@ export function ChatPanel({ onActionsChanged }: Props) {
       <header className="panel-head">
         <div>
           <h2>Agent</h2>
-          <p>Local model with approval-gated tools</p>
+          <p>{busy ? "Working through tools and the local model…" : "Local model with approval-gated tools"}</p>
         </div>
         <select
           aria-label="Model"
@@ -96,6 +96,19 @@ export function ChatPanel({ onActionsChanged }: Props) {
             <p>{message.content}</p>
           </div>
         ))}
+        {busy && (
+          <div className="bubble assistant thinking-bubble" role="status" aria-live="polite">
+            <span className="bubble-role">assistant</span>
+            <p>
+              <span className="typing-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              JARVIS is working…
+            </p>
+          </div>
+        )}
       </div>
 
       {error && <p className="error">{error}</p>}
@@ -113,6 +126,7 @@ export function ChatPanel({ onActionsChanged }: Props) {
           }}
         />
         <button type="button" className="button primary" disabled={busy} onClick={() => void send()}>
+          {busy && <span className="button-spinner" aria-hidden="true" />}
           {busy ? "Thinking…" : "Send"}
         </button>
       </div>
