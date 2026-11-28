@@ -133,6 +133,16 @@ export function ChatPanel({ onActionsChanged }: Props) {
     }
   };
 
+  const clearChat = () => {
+    if (busy || attachmentBusy) return;
+    setMessages([]);
+    setInput("");
+    setAttachments([]);
+    setAttachmentError("");
+    setError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const send = async () => {
     const text = input.trim();
     if ((!text && attachments.length === 0) || busy || attachmentBusy) return;
@@ -179,20 +189,32 @@ export function ChatPanel({ onActionsChanged }: Props) {
               : "Local model with approval-gated tools"}
           </p>
         </div>
-        <select
-          aria-label="Model"
-          className="select compact"
-          value={model}
-          onChange={(event) => setModel(event.target.value)}
-        >
-          <option value="">Auto</option>
-          {models.map((entry) => (
-            <option key={`${entry.provider}-${entry.id}`} value={entry.id}>
-              {entry.name}
-              {entry.loaded ? " · loaded" : ""}
-            </option>
-          ))}
-        </select>
+        <div className="panel-head-actions">
+          <button
+            type="button"
+            className="chip chip-quiet"
+            aria-label="Clear chat"
+            title="Clear the conversation"
+            disabled={busy || attachmentBusy}
+            onClick={clearChat}
+          >
+            Clear
+          </button>
+          <select
+            aria-label="Model"
+            className="select compact"
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+          >
+            <option value="">Auto</option>
+            {models.map((entry) => (
+              <option key={`${entry.provider}-${entry.id}`} value={entry.id}>
+                {entry.name}
+                {entry.loaded ? " · loaded" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
       </header>
 
       <div className="chat-log" ref={chatLogRef}>

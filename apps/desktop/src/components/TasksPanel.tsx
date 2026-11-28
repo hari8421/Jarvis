@@ -12,6 +12,7 @@ export function TasksPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refresh = () => {
     api
@@ -67,6 +68,23 @@ export function TasksPanel() {
     }
   };
 
+  const remove = async (task: Task) => {
+    if (deletingId) return;
+    setDeletingId(task.id);
+    setError("");
+    setNotice("");
+    try {
+      await api.deleteTask(task.id);
+      setTasks((current) => current.filter((item) => item.id !== task.id));
+      setNotice(`Deleted “${task.title}”.`);
+      void refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <section className="panel">
       <header className="panel-head">
@@ -117,11 +135,28 @@ export function TasksPanel() {
                 {task.recurrence ? ` · ${task.recurrence}` : ""}
               </small>
             </div>
-            {!task.completed && (
-              <button type="button" className="chip" onClick={() => void complete(task.id)}>
-                Complete
+            <div className="task-actions">
+              {!task.completed && (
+                <button
+                  type="button"
+                  className="chip"
+                  disabled={deletingId === task.id}
+                  onClick={() => void complete(task.id)}
+                >
+                  Complete
+                </button>
+              )}
+              <button
+                type="button"
+                className="chip chip-danger"
+                aria-label={`Delete ${task.title}`}
+                title="Delete task (works for completed tasks too)"
+                disabled={deletingId === task.id}
+                onClick={() => void remove(task)}
+              >
+                {deletingId === task.id ? "Deleting…" : "Delete"}
               </button>
-            )}
+            </div>
           </li>
         ))}
       </ul>

@@ -304,6 +304,27 @@ impl Store {
             .map_err(AppError::from)
     }
 
+    /// Permanently delete a task in any state. Reminders attached to the task
+    /// are removed with it so they cannot fire after the task is gone.
+    pub fn delete_task(&self, id: &str) -> Result<bool, AppError> {
+        // `unchecked_transaction` avoids needing `&mut self`; no transaction is active here.
+        let tx = self.conn.unchecked_transaction()?;
+        let exists: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM tasks WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if exists.is_none() {
+            return Ok(false);
+        }
+        tx.execute("DELETE FROM reminders WHERE task_id = ?1", params![id])?;
+        let deleted = tx.execute("DELETE FROM tasks WHERE id = ?1", params![id])?;
+        tx.commit()?;
+        Ok(deleted > 0)
+    }
+
     fn reminder_from_row(row: &rusqlite::Row<'_>) -> Result<Reminder, rusqlite::Error> {
         Ok(Reminder {
             id: row.get(0)?,
@@ -363,6 +384,14 @@ impl Store {
             ],
         )?;
         Ok(reminder)
+    }
+
+    /// Permanently delete a reminder whether it is still scheduled or already delivered.
+    pub fn delete_reminder(&self, id: &str) -> Result<bool, AppError> {
+        let deleted = self
+            .conn
+            .execute("DELETE FROM reminders WHERE id = ?1", params![id])?;
+        Ok(deleted > 0)
     }
 
     pub fn fire_due_reminders(&self) -> Result<Vec<Reminder>, AppError> {
@@ -632,5 +661,48 @@ mod tests {
             .expect("one-shot reminder");
         assert!(reminder.fired);
         assert_eq!(reminder.due_at, now - 60);
+    }
+
+    #[test]
+    fn deletes_tasks_in_any_state_with_linked_reminders() {
+        let store = test_store();
+        let open = store
+            .create_task("Open".into(), None, None, None)
+            .expect("open task");
+        let done = store
+            .create_task("Done".into(), None, None, None)
+            .expect("done task");
+        store.complete_task(&done.id).expect("complete task");
+        store
+            .create_reminder("Linked".into(), Some(now_secs() + 60), Some(open.id.clone()), None)
+            .expect("linked reminder");
+
+        assert!(store.delete_task(&done.id).expect("delete completed task"));
+        assert!(store.delete_task(&open.id).expect("delete open task"));
+        assert!(store.list_tasks().expect("tasks").is_empty());
+        assert!(store.list_reminders().expect("reminders").is_empty());
+        assert!(!store.delete_task("missing").expect("missing task"));
+    }
+
+    #[test]
+    fn deletes_reminders_in_any_state() {
+        let store = test_store();
+        let now = now_secs();
+        store
+            .conn
+            .execute(
+                "INSERT INTO reminders (id, task_id, message, due_at, recurrence, fired, created_at)
+                 VALUES (?1, NULL, ?2, ?3, NULL, 1, ?4)",
+                params!["fired", "Delivered", now - 60, now],
+            )
+            .expect("insert delivered reminder");
+        let scheduled = store
+            .create_reminder("Scheduled".into(), Some(now + 60), None, None)
+            .expect("scheduled reminder");
+
+        assert!(store.delete_reminder("fired").expect("delete delivered"));
+        assert!(store.delete_reminder(&scheduled.id).expect("delete scheduled"));
+        assert!(store.list_reminders().expect("reminders").is_empty());
+        assert!(!store.delete_reminder("missing").expect("missing reminder"));
     }
 }

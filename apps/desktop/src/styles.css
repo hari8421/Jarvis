@@ -690,6 +690,11 @@ button {
   padding: 7px 16px;
 }
 
+.chip-danger {
+  color: var(--danger);
+  border-color: rgba(255, 123, 134, 0.35);
+}
+
 @keyframes orbit-spin {
   from {
     transform: rotate(0deg);
@@ -892,6 +897,13 @@ button {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 11px;
+}
+
+.panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
 }
 
 .chat-log {
@@ -1276,6 +1288,18 @@ button {
 .task.done strong {
   text-decoration: line-through;
   color: var(--muted);
+}
+
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.task-actions .chip {
+  padding: 5px 10px;
+  font-size: 11px;
 }
 
 .news-list a {

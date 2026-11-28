@@ -95,6 +95,8 @@ Unrecognized repeat text shows an inline hint before you submit, and the schedul
 
 An optional due time sets the first occurrence; without one, the first occurrence is one interval from now. If the app is closed when an occurrence passes, the schedule jumps to the next future occurrence instead of replaying every missed one.
 
+Every task and reminder has a **Delete** button, including completed tasks and delivered reminders. Deleting a task also removes reminders attached to it. You can ask the agent to delete by name as well; it will list matching items, propose the delete, and wait for your approval. **Clear** in the Agent header resets the visible conversation and pending attachments without changing pending approvals.
+
 ## Attachments and file analysis
 
 Use the 📎 button in the chat composer, or drop files onto the chat panel. Up to five files, 10 MB each, can be analyzed per message. JARVIS extracts readable text locally from:

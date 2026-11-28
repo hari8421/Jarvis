@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
@@ -99,7 +99,9 @@ pub async fn start(service: Arc<Service>, scheduler: Arc<Mutex<SchedulerState>>)
         .route("/api/chat", post(chat))
         .route("/api/tasks", get(list_tasks).post(create_task))
         .route("/api/tasks/:id/complete", post(complete_task))
+        .route("/api/tasks/:id", delete(remove_task))
         .route("/api/reminders", get(list_reminders).post(create_reminder))
+        .route("/api/reminders/:id", delete(remove_reminder))
         .route("/api/news", get(get_news))
         .route("/api/scrape", post(scrape_url))
         .route("/api/pulse", get(get_pulse))
@@ -196,6 +198,16 @@ async fn complete_task(
     Ok(Json(ApiTask::from(&task)))
 }
 
+async fn remove_task(
+    State(state): State<BridgeState>,
+    Path(id): Path<String>,
+) -> Result<Json<OkResult>, ApiError> {
+    if !state.service.store().delete_task(&id)? {
+        return Err(ApiError(AppError::NotFound(format!("task {id} not found"))));
+    }
+    Ok(Json(OkResult { ok: true }))
+}
+
 async fn list_reminders(
     State(state): State<BridgeState>,
 ) -> Result<Json<Vec<ApiReminder>>, ApiError> {
@@ -227,6 +239,18 @@ async fn create_reminder(
         body.recurrence.as_deref(),
     )?;
     Ok((StatusCode::CREATED, Json(ApiReminder::from(&reminder))))
+}
+
+async fn remove_reminder(
+    State(state): State<BridgeState>,
+    Path(id): Path<String>,
+) -> Result<Json<OkResult>, ApiError> {
+    if !state.service.store().delete_reminder(&id)? {
+        return Err(ApiError(AppError::NotFound(format!(
+            "reminder {id} not found"
+        ))));
+    }
+    Ok(Json(OkResult { ok: true }))
 }
 
 async fn get_news() -> Result<Json<Vec<ApiNewsItem>>, ApiError> {

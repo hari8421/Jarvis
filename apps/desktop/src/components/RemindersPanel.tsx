@@ -11,6 +11,7 @@ export function RemindersPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refresh = () => {
     api
@@ -52,6 +53,23 @@ export function RemindersPanel() {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async (reminder: Reminder) => {
+    if (deletingId) return;
+    setDeletingId(reminder.id);
+    setError("");
+    setNotice("");
+    try {
+      await api.deleteReminder(reminder.id);
+      setReminders((current) => current.filter((item) => item.id !== reminder.id));
+      setNotice(`Deleted “${reminder.title}”.`);
+      void refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -104,7 +122,19 @@ export function RemindersPanel() {
                 {reminder.recurrence ? ` · ${reminder.recurrence}` : ""}
               </small>
             </div>
-            <span className="chip">{reminder.delivered ? "Delivered" : "Scheduled"}</span>
+            <div className="task-actions">
+              <span className="chip">{reminder.delivered ? "Delivered" : "Scheduled"}</span>
+              <button
+                type="button"
+                className="chip chip-danger"
+                aria-label={`Delete ${reminder.title}`}
+                title="Delete reminder (works after it fires too)"
+                disabled={deletingId === reminder.id}
+                onClick={() => void remove(reminder)}
+              >
+                {deletingId === reminder.id ? "Deleting…" : "Delete"}
+              </button>
+            </div>
           </li>
         ))}
       </ul>

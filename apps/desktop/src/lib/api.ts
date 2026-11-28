@@ -69,6 +69,9 @@ export const api = {
   completeTask(id: string): Promise<Task> {
     return call("complete_task", { id });
   },
+  deleteTask(id: string): Promise<OkResult> {
+    return call("delete_task", { id });
+  },
   listReminders(): Promise<Reminder[]> {
     return call("list_reminders");
   },
@@ -78,6 +81,9 @@ export const api = {
       remindAt: remindAt ?? null,
       recurrence: recurrence ?? null,
     });
+  },
+  deleteReminder(id: string): Promise<OkResult> {
+    return call("delete_reminder", { id });
   },
   getNews(): Promise<NewsItem[]> {
     return call("get_news");

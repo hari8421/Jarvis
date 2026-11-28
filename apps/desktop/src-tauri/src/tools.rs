@@ -5,7 +5,14 @@ use crate::error::AppError;
 use crate::schedule::Recurrence;
 use crate::{news, scrape, system_info, web_search, weather, Service};
 
-pub const MUTATING_TOOLS: &[&str] = &["add_task", "complete_task", "set_reminder", "open_url"];
+pub const MUTATING_TOOLS: &[&str] = &[
+    "add_task",
+    "complete_task",
+    "delete_task",
+    "set_reminder",
+    "delete_reminder",
+    "open_url",
+];
 
 pub fn tool_specs() -> Vec<Value> {
     vec![
@@ -50,9 +57,24 @@ pub fn tool_specs() -> Vec<Value> {
             json!({ "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }),
         ),
         spec(
+            "delete_task",
+            "Permanently delete a task by id, whether it is open or completed. Reminders attached to it are deleted too. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }),
+        ),
+        spec(
+            "list_reminders",
+            "List the user's reminders and their delivered state.",
+            json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+        ),
+        spec(
             "set_reminder",
             "Create a reminder. Use recurrence for repeating schedules ('every hour', 'weekly', 'monthly', 'yearly', 'every 2 days', 'every minute'). For one-off timing use due_at, due_in_seconds, due_in_minutes, or when ('in 5 minutes'). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. Requires user confirmation.",
             json!({ "type": "object", "properties": { "message": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "due_in_minutes": { "type": "integer" }, "when": { "type": "string" }, "task_id": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["message"] }),
+        ),
+        spec(
+            "delete_reminder",
+            "Permanently delete a reminder by id, whether it is scheduled or already delivered. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }),
         ),
         spec(
             "open_url",
@@ -164,7 +186,10 @@ pub fn summary(name: &str, args: &Value) -> String {
     match name {
         "add_task" => format!("Add task: {}{}", string("title"), schedule()),
         "complete_task" => format!("Complete task: {}", string("id")),
+        "delete_task" => format!("Delete task: {}", string("id")),
+        "list_reminders" => "List reminders".to_string(),
         "set_reminder" => format!("Set reminder: {}{}", string("message"), schedule()),
+        "delete_reminder" => format!("Delete reminder: {}", string("id")),
         "open_url" => format!("Open URL: {}", string("url")),
         _ => format!("Run {name}"),
     }
@@ -175,6 +200,10 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
         "list_tasks" => {
             let tasks = service.store().list_tasks()?;
             Ok(serde_json::to_string_pretty(&tasks)?)
+        }
+        "list_reminders" => {
+            let reminders = service.store().list_reminders()?;
+            Ok(serde_json::to_string_pretty(&reminders)?)
         }
         "get_news" => {
             let limit = args["limit"].as_u64().unwrap_or(5) as usize;
@@ -224,6 +253,15 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
                 .ok_or_else(|| AppError::InvalidInput("complete_task requires an id".into()))?;
             Ok(serde_json::to_string(&service.store().complete_task(id)?)?)
         }
+        "delete_task" => {
+            let id = args["id"]
+                .as_str()
+                .ok_or_else(|| AppError::InvalidInput("delete_task requires an id".into()))?;
+            if !service.store().delete_task(id)? {
+                return Err(AppError::NotFound(format!("task {id} not found")));
+            }
+            Ok(json!({ "deleted": true, "id": id }).to_string())
+        }
         "set_reminder" => {
             let message = args["message"]
                 .as_str()
@@ -243,6 +281,15 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
                     recurrence.as_deref(),
                 )?,
             )?)
+        }
+        "delete_reminder" => {
+            let id = args["id"]
+                .as_str()
+                .ok_or_else(|| AppError::InvalidInput("delete_reminder requires an id".into()))?;
+            if !service.store().delete_reminder(id)? {
+                return Err(AppError::NotFound(format!("reminder {id} not found")));
+            }
+            Ok(json!({ "deleted": true, "id": id }).to_string())
         }
         "open_url" => {
             let url = args["url"]
@@ -300,6 +347,30 @@ mod tests {
             .expect("web_search spec");
         assert!(spec["parameters"]["properties"]["query"].is_object());
         assert!(!is_mutating("web_search"));
+    }
+
+    #[test]
+    fn tool_specs_expose_deletion() {
+        let specs = tool_specs();
+        for name in ["delete_task", "delete_reminder"] {
+            let spec = specs
+                .iter()
+                .find(|spec| spec["name"] == name)
+                .unwrap_or_else(|| panic!("{name} tool spec"));
+            assert!(spec["parameters"]["properties"]["id"].is_object());
+            assert!(is_mutating(name));
+        }
+        let reminders = specs
+            .iter()
+            .find(|spec| spec["name"] == "list_reminders")
+            .expect("list_reminders tool spec");
+        assert!(!is_mutating("list_reminders"));
+        assert_eq!(reminders["name"], "list_reminders");
+
+        assert!(summary("delete_task", &json!({ "id": "task-1" })).contains("task-1"));
+        assert!(
+            summary("delete_reminder", &json!({ "id": "reminder-1" })).contains("reminder-1")
+        );
     }
 
     #[test]

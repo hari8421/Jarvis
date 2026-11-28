@@ -116,6 +116,26 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/tasks/{id}:
+    delete:
+      operationId: deleteTask
+      summary: Delete a task in any state, including completed tasks and linked reminders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/reminders:
     get:
       operationId: listReminders
@@ -145,6 +165,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Reminder'
+
+  /api/reminders/{id}:
+    delete:
+      operationId: deleteReminder
+      summary: Delete a reminder in any state, including delivered reminders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResult'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/news:
     get:
@@ -650,6 +690,13 @@ components:
           type: boolean
         message:
           type: string
+
+    OkResult:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
 
     Settings:
       type: object

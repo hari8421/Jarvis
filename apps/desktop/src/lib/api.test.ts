@@ -27,6 +27,14 @@ describe("Tauri command arguments", () => {
     });
   });
 
+  it("invokes delete commands with the id key", async () => {
+    await api.deleteTask("task-1");
+    expect(invoke).toHaveBeenLastCalledWith("delete_task", { id: "task-1" });
+
+    await api.deleteReminder("reminder-1");
+    expect(invoke).toHaveBeenLastCalledWith("delete_reminder", { id: "reminder-1" });
+  });
+
   it("uses camelCase keys for schedule arguments too", async () => {
     await api.createTask("Review", undefined, "2026-11-28T15:00", "every 5 minutes");
 

@@ -145,6 +145,17 @@ pub fn complete_task(
 }
 
 #[tauri::command]
+pub fn delete_task(
+    service: tauri::State<'_, Arc<Service>>,
+    id: String,
+) -> CommandResult<OkResult> {
+    if !service.store().delete_task(&id)? {
+        return Err(AppError::NotFound(format!("task {id} not found")).into());
+    }
+    Ok(OkResult { ok: true })
+}
+
+#[tauri::command]
 pub fn list_reminders(
     service: tauri::State<'_, Arc<Service>>,
 ) -> CommandResult<Vec<ApiReminder>> {
@@ -175,6 +186,17 @@ pub fn create_reminder(
         .store()
         .create_reminder(title, due_at, None, recurrence.as_deref())?;
     Ok(ApiReminder::from(&reminder))
+}
+
+#[tauri::command]
+pub fn delete_reminder(
+    service: tauri::State<'_, Arc<Service>>,
+    id: String,
+) -> CommandResult<OkResult> {
+    if !service.store().delete_reminder(&id)? {
+        return Err(AppError::NotFound(format!("reminder {id} not found")).into());
+    }
+    Ok(OkResult { ok: true })
 }
 
 #[tauri::command]
