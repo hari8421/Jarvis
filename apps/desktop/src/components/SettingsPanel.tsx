@@ -21,6 +21,7 @@ export function SettingsPanel() {
   const [models, setModels] = useState<ModelsResponse>(EMPTY_MODELS);
   const [system, setSystem] = useState<SystemInfo | null>(null);
   const [status, setStatus] = useState("");
+  const [open, setOpen] = useState(false);
 
   const refreshModels = () => {
     api.listModels().then(setModels).catch(() => setModels(EMPTY_MODELS));
@@ -53,129 +54,146 @@ export function SettingsPanel() {
   const loaded = models.models.find((model) => model.loaded);
 
   return (
-    <section className="panel">
+    <section className={`panel settings-panel${open ? " is-open" : ""}`}>
       <header className="panel-head">
         <div>
           <h2>Settings</h2>
-          <p>Local model, bridge and walking avatar</p>
+          <p>{open ? "Local model, bridge and walking avatar" : "Click to configure model, bridge and avatar"}</p>
         </div>
-      </header>
-      <div className="settings-grid">
-        <label>
-          Provider
-          <select
-            className="select"
-            value={settings.provider}
-            onChange={(event) => patch("provider", event.target.value as NonNullable<Settings["provider"]>)}
-          >
-            <option value="auto">Auto detect</option>
-            <option value="ollama">Ollama</option>
-            <option value="lm_studio">LM Studio</option>
-          </select>
-        </label>
-        <label>
-          Pulse (seconds)
-          <input
-            type="number"
-            min={5}
-            max={3600}
-            value={settings.pulse_seconds}
-            onChange={(event) => patch("pulse_seconds", Number(event.target.value))}
-          />
-        </label>
-        <label className="wide">
-          Ollama URL
-          <input
-            value={settings.ollama_base_url}
-            onChange={(event) => patch("ollama_base_url", event.target.value)}
-          />
-        </label>
-        <label className="wide">
-          LM Studio URL
-          <input
-            value={settings.lm_studio_base_url}
-            onChange={(event) => patch("lm_studio_base_url", event.target.value)}
-          />
-        </label>
-        <label>
-          Bridge port
-          <input
-            type="number"
-            min={1024}
-            max={65535}
-            value={settings.bridge_port}
-            onChange={(event) => patch("bridge_port", Number(event.target.value))}
-          />
-        </label>
-        <label>
-          Model override
-          <select
-            className="select"
-            value={settings.model}
-            onChange={(event) => patch("model", event.target.value)}
-          >
-            <option value="">Auto (loaded model)</option>
-            {models.models.map((entry) => (
-              <option key={`${entry.provider}-${entry.id}`} value={entry.id}>
-                {entry.name}
-                {entry.loaded ? " · loaded" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={settings.notifications}
-            onChange={(event) => patch("notifications", event.target.checked)}
-          />
-          Notifications
-        </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={settings.autostart}
-            onChange={(event) => patch("autostart", event.target.checked)}
-          />
-          Start with system
-        </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={settings.bridge_expose_lan}
-            onChange={(event) => patch("bridge_expose_lan", event.target.checked)}
-          />
-          Expose bridge on LAN
-        </label>
-      </div>
-      <div className="settings-footer">
-        <button type="button" className="button primary" onClick={() => void save()}>
-          Save settings
-        </button>
         <button
           type="button"
           className="chip"
-          onClick={() => {
-            void api.testWalk().catch((reason) => setStatus(String(reason)));
-          }}
+          aria-expanded={open}
+          aria-controls="jarvis-settings-body"
+          onClick={() => setOpen((current) => !current)}
         >
-          Test walk
+          <span className={`chevron${open ? " is-open" : ""}`} aria-hidden="true">
+            ⌄
+          </span>
+          {open ? "Collapse" : "Expand"}
         </button>
-        <button type="button" className="chip" onClick={refreshModels}>
-          Refresh models
-        </button>
-        <span className="hint">{status}</span>
-      </div>
-      <p className="hint">
-        Detected provider: {models.provider}
-        {loaded ? ` · Loaded model: ${loaded.id}` : ""}
-        {" · Reminders and due tasks make the avatar walk across the bottom dock."}
-      </p>
-      {system && (
-        <p className="hint">
-          {system.os} · {system.arch} · {system.hostname}
-          {system.memory_mb ? ` · ${Math.round(system.memory_mb / 1024)} GB` : ""}
-        </p>
+      </header>
+
+      {open && (
+        <div id="jarvis-settings-body" className="settings-body">
+          <div className="settings-grid">
+            <label>
+              Provider
+              <select
+                className="select"
+                value={settings.provider}
+                onChange={(event) => patch("provider", event.target.value as NonNullable<Settings["provider"]>)}
+              >
+                <option value="auto">Auto detect</option>
+                <option value="ollama">Ollama</option>
+                <option value="lm_studio">LM Studio</option>
+              </select>
+            </label>
+            <label>
+              Pulse (seconds)
+              <input
+                type="number"
+                min={5}
+                max={3600}
+                value={settings.pulse_seconds}
+                onChange={(event) => patch("pulse_seconds", Number(event.target.value))}
+              />
+            </label>
+            <label className="wide">
+              Ollama URL
+              <input
+                value={settings.ollama_base_url}
+                onChange={(event) => patch("ollama_base_url", event.target.value)}
+              />
+            </label>
+            <label className="wide">
+              LM Studio URL
+              <input
+                value={settings.lm_studio_base_url}
+                onChange={(event) => patch("lm_studio_base_url", event.target.value)}
+              />
+            </label>
+            <label>
+              Bridge port
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                value={settings.bridge_port}
+                onChange={(event) => patch("bridge_port", Number(event.target.value))}
+              />
+            </label>
+            <label>
+              Model override
+              <select
+                className="select"
+                value={settings.model}
+                onChange={(event) => patch("model", event.target.value)}
+              >
+                <option value="">Auto (loaded model)</option>
+                {models.models.map((entry) => (
+                  <option key={`${entry.provider}-${entry.id}`} value={entry.id}>
+                    {entry.name}
+                    {entry.loaded ? " · loaded" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={settings.notifications}
+                onChange={(event) => patch("notifications", event.target.checked)}
+              />
+              Notifications
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={settings.autostart}
+                onChange={(event) => patch("autostart", event.target.checked)}
+              />
+              Start with system
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={settings.bridge_expose_lan}
+                onChange={(event) => patch("bridge_expose_lan", event.target.checked)}
+              />
+              Expose bridge on LAN
+            </label>
+          </div>
+          <div className="settings-footer">
+            <button type="button" className="button primary" onClick={() => void save()}>
+              Save settings
+            </button>
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                void api.testWalk().catch((reason) => setStatus(String(reason)));
+              }}
+            >
+              Test walk
+            </button>
+            <button type="button" className="chip" onClick={refreshModels}>
+              Refresh models
+            </button>
+            <span className="hint">{status}</span>
+          </div>
+          <p className="hint">
+            Detected provider: {models.provider}
+            {loaded ? ` · Loaded model: ${loaded.id}` : ""}
+            {" · Reminders and due tasks make the avatar walk across the bottom dock."}
+          </p>
+          {system && (
+            <p className="hint">
+              {system.os} · {system.arch} · {system.hostname}
+              {system.memory_mb ? ` · ${Math.round(system.memory_mb / 1024)} GB` : ""}
+            </p>
+          )}
+        </div>
       )}
     </section>
   );

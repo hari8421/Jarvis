@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::AppError;
-use crate::{news, scrape, system_info, Service};
+use crate::{news, scrape, system_info, web_search, Service};
 
 pub const MUTATING_TOOLS: &[&str] = &["add_task", "complete_task", "set_reminder", "open_url"];
 
@@ -17,6 +17,11 @@ pub fn tool_specs() -> Vec<Value> {
             "get_news",
             "Fetch current top technology headlines from Hacker News.",
             json!({ "type": "object", "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 20 } } }),
+        ),
+        spec(
+            "web_search",
+            "Search the web for current information and return titles, URLs, and short snippets. Use this before answering questions about recent events, facts you are unsure about, prices, documentation, or anything the user asks you to look up.",
+            json!({ "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 8 } }, "required": ["query"] }),
         ),
         spec(
             "scrape_url",
@@ -103,6 +108,13 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
         "get_news" => {
             let limit = args["limit"].as_u64().unwrap_or(5) as usize;
             Ok(news::top_headlines(limit).await)
+        }
+        "web_search" => {
+            let query = args["query"]
+                .as_str()
+                .ok_or_else(|| AppError::InvalidInput("web_search requires a query".into()))?;
+            let limit = args["limit"].as_u64().unwrap_or(5) as usize;
+            web_search::search(query, limit).await
         }
         "scrape_url" => {
             let url = args["url"]
@@ -193,6 +205,16 @@ mod tests {
             &json!({ "message": "Water", "recurrence": "every hour" })
         )
         .contains("(every hour)"));
+    }
+
+    #[test]
+    fn tool_specs_expose_web_search() {
+        let spec = tool_specs()
+            .into_iter()
+            .find(|spec| spec["name"] == "web_search")
+            .expect("web_search spec");
+        assert!(spec["parameters"]["properties"]["query"].is_object());
+        assert!(!is_mutating("web_search"));
     }
 
     #[test]

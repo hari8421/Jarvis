@@ -13,7 +13,7 @@ export function ChatPanel({ onActionsChanged }: Props) {
   const [error, setError] = useState("");
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [model, setModel] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const chatLogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     Promise.all([api.listModels(), api.getSettings()])
@@ -29,8 +29,11 @@ export function ChatPanel({ onActionsChanged }: Props) {
       .catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)));
   }, []);
 
+  // Scroll only the chat log. scrollIntoView can scroll the whole dashboard
+  // window, which looked like the screen flickering down while JARVIS replied.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const log = chatLogRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
   }, [messages]);
 
   const send = async () => {
@@ -75,9 +78,11 @@ export function ChatPanel({ onActionsChanged }: Props) {
         </select>
       </header>
 
-      <div className="chat-log">
+      <div className="chat-log" ref={chatLogRef}>
         {messages.length === 0 && (
-          <p className="empty">Ask JARVIS to summarize tasks, fetch news, or scrape a page.</p>
+          <p className="empty">
+            Ask JARVIS to search the web, summarize tasks, fetch news, or scrape a page.
+          </p>
         )}
         {messages.map((message, index) => (
           <div key={`${index}-${message.role}`} className={`bubble ${message.role}`}>
@@ -85,7 +90,6 @@ export function ChatPanel({ onActionsChanged }: Props) {
             <p>{message.content}</p>
           </div>
         ))}
-        <div ref={bottomRef} />
       </div>
 
       {error && <p className="error">{error}</p>}

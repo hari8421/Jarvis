@@ -41,11 +41,14 @@ export function BottomDock() {
     <div className="dock-shell" data-tauri-drag-region>
       <WalkingAvatar event={walk} onDone={dismiss} />
       <div className="dock glass">
-        <img
-          className={walk ? "dock-avatar is-walking" : "dock-avatar"}
-          src={avatar}
-          alt="JARVIS"
-        />
+        <span className={`dock-avatar-wrap${walk ? " is-alert" : ""}`}>
+          <img
+            className={walk ? "dock-avatar is-walking" : "dock-avatar"}
+            src={avatar}
+            alt="JARVIS"
+          />
+          <span className="avatar-scan" aria-hidden="true" />
+        </span>
         <div className="dock-copy">
           <div className="dock-title">
             JARVIS <span className={walk ? "status-dot alert" : "status-dot"} />

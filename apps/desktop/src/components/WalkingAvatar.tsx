@@ -36,7 +36,9 @@ export function WalkingAvatar({ event, onDone }: Props) {
           <span className="walk-message">{event.message}</span>
         </div>
         <div className="walk-figure">
+          <span className="walk-aura" aria-hidden="true" />
           <img src={avatar} alt="" />
+          <span className="walk-trail" aria-hidden="true" />
           <span className="walk-shadow" />
         </div>
       </div>

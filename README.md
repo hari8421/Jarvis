@@ -1,6 +1,6 @@
 # JARVIS
 
-A personal assistant that lives at the bottom of your screen, learns with you, keeps your tasks and reminders straight, scrapes pages you ask about, and delivers important tech news — powered by your own local models.
+A personal assistant that lives at the bottom of your screen, learns with you, keeps your tasks and reminders straight, searches and scrapes the web when you ask, and delivers important tech news — powered by your own local models.
 
 > **Status:** Phase 1 MVP implemented and verified. The dock includes a walking avatar triggered by due or repeating reminders and tasks, supports natural recurrence such as `every hour`, `monthly`, and `yearly`, and LM Studio's currently loaded model (e.g. `qwen/qwen3.5-9b`) is auto-selected. The repository contains the Tauri desktop hub, Kotlin Android companion, shared API contract, avatar assets, CI, and docs. Desktop checks, Rust tests, the full Android build, and contract lint all pass locally. Windows installers are produced by CI from the same source. See [ROADMAP](docs/ROADMAP.md).
 
@@ -11,13 +11,15 @@ A personal assistant that lives at the bottom of your screen, learns with you, k
 | Capability | Description |
 | --- | --- |
 | **Always-available dock** | A transparent, always-on-top strip at the bottom of the screen that cycles through useful cards; a walking avatar crosses above it when something is due. |
-| **Walking avatar** | An original red-and-gold Iron Man–style armored helmet walks across the bottom of the screen with a message bubble when reminders or scheduled tasks are due. Use **Settings → Test walk** to preview it. |
+| **Walking avatar** | An original red-and-gold Iron Man–style armored helmet idles with a glow/scan animation and walks across the bottom of the screen with a message bubble, trail, and step animation when reminders or scheduled tasks are due. Expand **Settings → Test walk** to preview it. |
 | **Chat with local models** | Auto-detects **Ollama** (`11434`) and **LM Studio** (`1234`), prefers the model currently loaded in the runner, and lets you switch models. |
 | **Tasks & reminders** | Create, complete, schedule, and review tasks. One-off and repeating schedules notify you and walk the avatar; creating them requires confirmation. Repeat phrases include `every 15 minutes`, `hourly`, `daily`, `weekly`, `monthly`, and `yearly`. |
 | **Learning companion** | Suggests a short learning prompt during each "system walk-through" pulse. |
 | **Tech news** | Pulls high-signal stories from the Hacker News API and summarizes them with your local model. |
-| **Web scraping** | Fetches a URL and extracts title, description, and readable text for the model. |
-| **Tool-using agent** | The local model can call tools (`news`, `scrape`, `list_tasks`, `add_task`, `set_reminder`, etc.). Mutating tools require an explicit confirmation. |
+| **Web search** | Uses DuckDuckGo and Bing to find current answers, titles, links, and snippets before the model replies. Search results are treated as untrusted data. |
+| **Web scraping** | Fetches a URL and extracts title, description, and readable text for the model; use it after a search when you need the full page. |
+| **Tool-using agent** | The local model can call tools (`web_search`, `news`, `scrape`, `list_tasks`, `add_task`, `set_reminder`, etc.). Mutating tools require an explicit confirmation. |
+| **Collapsible settings** | The Settings card starts collapsed so the dashboard stays uncluttered; expand it when you need to change the model, bridge, or avatar. |
 | **Android companion** | Native Kotlin app using the same local bridge: chat, tasks, reminders, news, settings. |
 | **Boot launch** | Desktop autostart via Tauri plugin; Android re-arms reminders after boot. |
 
@@ -92,7 +94,7 @@ Production bundle:
 npm run tauri build
 ```
 
-The dock starts at the bottom center. Click it to open the dashboard. Use `⌘/Ctrl + Shift + J` to toggle the dashboard. If LM Studio is open with a model loaded, that model is selected automatically; you can confirm it in **Settings → Model override**.
+The dock starts at the bottom center. Click it to open the dashboard. Use `⌘/Ctrl + Shift + J` to toggle the dashboard. If LM Studio is open with a model loaded, that model is selected automatically. **Settings** starts collapsed — expand it to confirm the model override, bridge, or avatar options.
 
 ### Android
 

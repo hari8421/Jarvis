@@ -37,13 +37,28 @@ pub fn extract_text(html: &str, max_chars: usize) -> String {
     let stripped = Regex::new(r"(?s)<[^>]+>")
         .map(|re| re.replace_all(&with_breaks, " ").to_string())
         .unwrap_or(with_breaks);
-    let decoded = stripped
+    let named = stripped
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'");
+    let decoded = match Regex::new(r"&#(x[0-9a-fA-F]+|[0-9]+);") {
+        Ok(re) => re
+            .replace_all(&named, |caps: &regex::Captures| {
+                let raw = &caps[1];
+                let code = raw
+                    .strip_prefix('x')
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .or_else(|| raw.parse::<u32>().ok());
+                code.and_then(char::from_u32)
+                    .map(|character| character.to_string())
+                    .unwrap_or_else(|| caps[0].to_string())
+            })
+            .to_string(),
+        Err(_) => named,
+    };
     let collapsed = Regex::new(r"[ \t]{2,}")
         .map(|re| re.replace_all(&decoded, " ").to_string())
         .unwrap_or(decoded);
@@ -71,5 +86,11 @@ mod tests {
         assert!(text.contains("Hello"));
         assert!(text.contains("World & JARVIS"));
         assert!(!text.contains("<h1>"));
+    }
+
+    #[test]
+    fn decodes_numeric_html_entities() {
+        let text = extract_text("<p>Releases &#183; Rust &#x2192; 1.100</p>", 120);
+        assert!(text.contains("Releases · Rust → 1.100"));
     }
 }
