@@ -18,7 +18,8 @@
 - **Provider layer** normalizes Ollama and LM Studio into one `LlmProvider` interface.
 - **Tool layer** implements read-only tools and mutation proposals.
 - **Store layer** persists tasks, reminders, settings, and pending actions in SQLite.
-- **Scheduler** emits `jarvis-pulse` events with rotating cards: task due, learning suggestion, news headline, system glance.
+- **Schedule parser** normalizes natural repeat phrases (`every hour`, `monthly`, `every 2 weeks`) into rules and computes calendar-aware next occurrences.
+- **Scheduler** emits `jarvis-pulse` events with rotating cards: task due, learning suggestion, news headline, system glance. Repeating tasks/reminders advance to their next occurrence after each walk.
 - **Bridge** exposes the service over localhost (or LAN when explicitly enabled).
 
 ### Android companion (`apps/android`)
@@ -74,8 +75,8 @@ tokio interval (default 60s)
 
 SQLite tables:
 
-- `tasks(id, title, notes, due_at, completed, created_at)`
-- `reminders(id, task_id, remind_at, delivered, created_at)`
+- `tasks(id, title, notes, due_at, recurrence, completed, created_at)`
+- `reminders(id, task_id, message, due_at, recurrence, fired, created_at)`
 - `settings(key, value)`
 - `pending_actions(id, tool, args_json, description, expires_at, created_at)`
 

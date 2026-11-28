@@ -89,6 +89,7 @@ data class Task(
     val completed: Boolean,
     @SerialName("created_at")
     val createdAt: String,
+    val recurrence: String? = null,
 )
 
 @Serializable
@@ -97,6 +98,7 @@ data class CreateTaskRequest(
     val notes: String? = null,
     @SerialName("due_at")
     val dueAt: String? = null,
+    val recurrence: String? = null,
 )
 
 @Serializable
@@ -108,6 +110,7 @@ data class Reminder(
     @SerialName("remind_at")
     val remindAt: String,
     val delivered: Boolean,
+    val recurrence: String? = null,
 )
 
 @Serializable
@@ -116,7 +119,8 @@ data class CreateReminderRequest(
     val taskId: String? = null,
     val title: String,
     @SerialName("remind_at")
-    val remindAt: String,
+    val remindAt: String? = null,
+    val recurrence: String? = null,
 )
 
 @Serializable

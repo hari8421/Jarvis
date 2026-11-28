@@ -52,12 +52,17 @@ class TasksViewModel(private val repository: JarvisRepository) : ViewModel() {
         }
     }
 
-    fun add(title: String, notes: String? = null, dueAt: String? = null) {
+    fun add(
+        title: String,
+        notes: String? = null,
+        dueAt: String? = null,
+        recurrence: String? = null,
+    ) {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
         viewModelScope.launch {
             try {
-                repository.createTask(cleanTitle, notes, dueAt)
+                repository.createTask(cleanTitle, notes, dueAt, recurrence)
                 _uiState.update { it.copy(offline = false, error = null) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(offline = e is ApiException, error = e.friendlyMessage()) }

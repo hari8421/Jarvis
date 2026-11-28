@@ -33,6 +33,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
     var title by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var dueAt by remember { mutableStateOf("") }
+    var recurrence by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -81,6 +82,7 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             )
                             task.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
                             task.dueAt?.let { Text("Due: $it", style = MaterialTheme.typography.labelSmall) }
+                            task.recurrence?.let { Text("Repeats: $it", style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -108,12 +110,20 @@ fun TasksScreen(viewModel: TasksViewModel) {
             label = { Text("Due at — RFC3339 (optional)") },
             singleLine = true,
         )
+        OutlinedTextField(
+            value = recurrence,
+            onValueChange = { recurrence = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Repeat — e.g. every hour (optional)") },
+            singleLine = true,
+        )
         Button(
             onClick = {
-                viewModel.add(title, notes, dueAt)
+                viewModel.add(title, notes, dueAt, recurrence)
                 title = ""
                 notes = ""
                 dueAt = ""
+                recurrence = ""
             },
             modifier = Modifier.align(Alignment.End),
             enabled = title.isNotBlank(),

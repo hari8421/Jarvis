@@ -1,6 +1,6 @@
 # Agent protocol
 
-The local model receives a system prompt (including the current Unix time so it can resolve schedules) and the tool registry as native function definitions. Ollama and LM Studio both expose a function-calling API; the agent reads `tool_calls` from the completion and runs up to four rounds per user message.
+The local model receives a system prompt (including the current Unix time so it can resolve one-off schedules) and the tool registry as native function definitions. Repeating phrases are passed through to Rust and parsed locally. Ollama and LM Studio both expose a function-calling API; the agent reads `tool_calls` from the completion and runs up to four rounds per user message.
 
 ## Response formats
 
@@ -10,13 +10,19 @@ Final answer — plain assistant text:
 You have 3 tasks today. The most important one is "Finish Jarvis scaffold".
 ```
 
-Tool call — a function call emitted by the runner. Schedules use Unix seconds, not RFC 3339:
+Tool call — a function call emitted by the runner. One-off schedules use Unix seconds, not RFC 3339:
 
 ```json
 {"name":"add_task","arguments":{"title":"Review PR","due_at":1795807862}}
 ```
 
-For relative schedules the model can pass `due_in_seconds` instead (for example `25`). Multiple calls in one turn are supported; the agent loop runs again after each read-only tool result.
+For a repeat schedule, pass the user's phrase in `recurrence`. The backend normalizes it and advances `due_at` after every occurrence:
+
+```json
+{"name":"set_reminder","arguments":{"message":"Hydrate","recurrence":"every one hour"}}
+```
+
+For relative one-off schedules the model can pass `due_in_seconds` instead (for example `25`). Multiple calls in one turn are supported; the agent loop runs again after each read-only tool result.
 
 ## Tool registry
 
@@ -26,9 +32,9 @@ For relative schedules the model can pass `due_in_seconds` instead (for example 
 | `get_news` | no | `{"limit": 8}` | Top tech stories |
 | `scrape_url` | no | `{"url": "https://..."}` | Title, description, readable text |
 | `system_info` | no | `{}` | OS, arch, hostname, memory (non-sensitive) |
-| `add_task` | **yes** | `{"title": "...", "notes": "...", "due_at": 1795807862?, "due_in_seconds": 25?}` | Requires confirmation; due item walks the dock |
+| `add_task` | **yes** | `{"title": "...", "notes": "...", "due_at": 1795807862?, "due_in_seconds": 25?, "recurrence": "every 2 days?"}` | Requires confirmation; due/repeating item walks the dock |
 | `complete_task` | **yes** | `{"id": "uuid"}` | Requires confirmation |
-| `set_reminder` | **yes** | `{"message": "...", "due_at": 1795807862?, "due_in_seconds": 25?, "task_id": "uuid?"}` | Requires confirmation; due item walks the dock |
+| `set_reminder` | **yes** | `{"message": "...", "due_at": 1795807862?, "due_in_seconds": 25?, "task_id": "uuid?", "recurrence": "monthly?"}` | Requires confirmation; due/repeating item walks the dock |
 | `open_url` | **yes** | `{"url": "https://..."}` | Requires confirmation |
 
 ## Confirmation flow
@@ -62,7 +68,8 @@ The prompt tells the model:
 - Use tools when needed; never invent tool results.
 - Never claim an action succeeded before confirmation.
 - Ask for clarification when a mutating request is ambiguous.
-- Convert schedules to Unix seconds (`due_at`) or `due_in_seconds` using the supplied current time.
+- Convert one-off schedules to Unix seconds (`due_at`) or `due_in_seconds` using the supplied current time.
+- Pass repeating phrases verbatim in `recurrence`: `every 15 minutes`, `hourly`, `daily`, `weekly`, `monthly`, `yearly`, `every other month`, and similar intervals. If a repeat also has a start time, also compute `due_at`.
 
 ## Streaming
 

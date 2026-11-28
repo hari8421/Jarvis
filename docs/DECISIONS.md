@@ -20,6 +20,10 @@ The chosen autonomy policy is **read + suggest, confirm actions**. A local model
 
 The desktop app owns the model connections and database. A localhost bridge lets the Android companion use the same logic without duplicating Rust services or requiring a cloud relay. LAN exposure is opt-in and will be token-protected in Phase 2.
 
+## Why parse recurrence in Rust instead of trusting the model?
+
+The model resolves one-off times, but repeat rules such as `every hour` or `monthly` are easy to get subtly wrong. `src-tauri/src/schedule.rs` parses and normalizes the phrase deterministically, stores the rule beside the item, and computes the next occurrence with calendar-aware arithmetic. This keeps `due_at` meaningful for the UI, the bridge, and the Android companion, and makes every repeat fire from the same source of truth.
+
 ## Why a bottom dock?
 
 The request was for Jarvis to "walk through the system in the bottom part of screen in intervals." A slim, always-on-top dock is low-distraction and always reachable. It cycles through task, learning, news, and system cards without taking focus.

@@ -36,8 +36,18 @@ export const api = {
   listTasks(): Promise<Task[]> {
     return call("list_tasks");
   },
-  createTask(title: string, notes?: string, dueAt?: string): Promise<Task> {
-    return call("create_task", { title, notes: notes ?? null, due_at: dueAt ?? null });
+  createTask(
+    title: string,
+    notes?: string,
+    dueAt?: string,
+    recurrence?: string,
+  ): Promise<Task> {
+    return call("create_task", {
+      title,
+      notes: notes ?? null,
+      due_at: dueAt ?? null,
+      recurrence: recurrence ?? null,
+    });
   },
   completeTask(id: string): Promise<Task> {
     return call("complete_task", { id });
@@ -45,8 +55,12 @@ export const api = {
   listReminders(): Promise<Reminder[]> {
     return call("list_reminders");
   },
-  createReminder(title: string, remindAt: string): Promise<Reminder> {
-    return call("create_reminder", { title, remind_at: remindAt });
+  createReminder(title: string, remindAt?: string, recurrence?: string): Promise<Reminder> {
+    return call("create_reminder", {
+      title,
+      remind_at: remindAt ?? null,
+      recurrence: recurrence ?? null,
+    });
   },
   getNews(): Promise<NewsItem[]> {
     return call("get_news");

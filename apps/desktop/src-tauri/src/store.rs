@@ -4,6 +4,41 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::AppError;
 use crate::models::{now_secs, ActionStatus, PendingAction, Reminder, Settings, Task};
+use crate::schedule::Recurrence;
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, AppError> {
+    let sql = format!("PRAGMA table_info({table})");
+    let mut stmt = conn.prepare(&sql)?;
+    let names = stmt.query_map([], |row| row.get::<_, String>(1))?;
+    Ok(names
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .any(|name| name == column))
+}
+
+fn normalize_recurrence(value: Option<&str>) -> Result<Option<String>, AppError> {
+    Recurrence::normalize(value).map_err(AppError::InvalidInput)
+}
+
+fn recurrence_rule(text: &str) -> Result<Recurrence, AppError> {
+    Recurrence::parse(text)
+        .map_err(AppError::InvalidInput)?
+        .ok_or_else(|| AppError::InvalidInput("invalid recurrence rule".into()))
+}
+
+fn recurring_due(
+    due_at: Option<i64>,
+    recurrence: &Option<String>,
+    now: i64,
+) -> Result<Option<i64>, AppError> {
+    match recurrence {
+        None => Ok(due_at),
+        Some(text) => {
+            let rule = recurrence_rule(text)?;
+            Ok(Some(rule.advance_past(due_at.unwrap_or(now), now)))
+        }
+    }
+}
 
 pub struct Store {
     conn: Connection,
@@ -23,6 +58,7 @@ impl Store {
                title TEXT NOT NULL,
                notes TEXT,
                due_at INTEGER,
+               recurrence TEXT,
                completed INTEGER NOT NULL DEFAULT 0,
                created_at INTEGER NOT NULL,
                updated_at INTEGER NOT NULL
@@ -32,6 +68,7 @@ impl Store {
                task_id TEXT,
                message TEXT NOT NULL,
                due_at INTEGER NOT NULL,
+               recurrence TEXT,
                fired INTEGER NOT NULL DEFAULT 0,
                created_at INTEGER NOT NULL
              );
@@ -52,21 +89,17 @@ impl Store {
              CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due_at);
              CREATE INDEX IF NOT EXISTS idx_actions_status ON pending_actions(status);",
         )?;
-        let has_due_at = {
-            let mut stmt = conn.prepare("PRAGMA table_info(tasks)")?;
-            let names = stmt.query_map([], |row| row.get::<_, String>(1))?;
-            names.collect::<Result<Vec<_>, _>>()?.contains(&"due_at".to_string())
-        };
-        if !has_due_at {
+        if !has_column(&conn, "tasks", "due_at")? {
             conn.execute_batch("ALTER TABLE tasks ADD COLUMN due_at INTEGER;")?;
         }
-        let has_task_id = {
-            let mut stmt = conn.prepare("PRAGMA table_info(reminders)")?;
-            let names = stmt.query_map([], |row| row.get::<_, String>(1))?;
-            names.collect::<Result<Vec<_>, _>>()?.contains(&"task_id".to_string())
-        };
-        if !has_task_id {
+        if !has_column(&conn, "tasks", "recurrence")? {
+            conn.execute_batch("ALTER TABLE tasks ADD COLUMN recurrence TEXT;")?;
+        }
+        if !has_column(&conn, "reminders", "task_id")? {
             conn.execute_batch("ALTER TABLE reminders ADD COLUMN task_id TEXT;")?;
+        }
+        if !has_column(&conn, "reminders", "recurrence")? {
+            conn.execute_batch("ALTER TABLE reminders ADD COLUMN recurrence TEXT;")?;
         }
         let store = Self { conn };
         store.seed_settings()?;
@@ -155,15 +188,16 @@ impl Store {
             title: row.get(1)?,
             notes: row.get(2)?,
             due_at: row.get(3)?,
-            completed: row.get::<_, i64>(4)? != 0,
-            created_at: row.get(5)?,
-            updated_at: row.get(6)?,
+            recurrence: row.get(4)?,
+            completed: row.get::<_, i64>(5)? != 0,
+            created_at: row.get(6)?,
+            updated_at: row.get(7)?,
         })
     }
 
     pub fn list_tasks(&self) -> Result<Vec<Task>, AppError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, title, notes, due_at, completed, created_at, updated_at
+            "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at
              FROM tasks ORDER BY completed ASC, created_at DESC",
         )?;
         let rows = stmt.query_map([], Self::task_from_row)?;
@@ -175,33 +209,78 @@ impl Store {
         title: String,
         notes: Option<String>,
         due_at: Option<i64>,
+        recurrence: Option<&str>,
     ) -> Result<Task, AppError> {
         let title = title.trim().to_string();
         if title.is_empty() {
             return Err(AppError::InvalidInput("task title is required".into()));
         }
+        let now = now_secs();
+        let recurrence = normalize_recurrence(recurrence)?;
+        let due_at = recurring_due(due_at, &recurrence, now)?;
         let task = Task {
             id: uuid::Uuid::new_v4().to_string(),
             title,
             notes,
             due_at,
+            recurrence,
             completed: false,
-            created_at: now_secs(),
-            updated_at: now_secs(),
+            created_at: now,
+            updated_at: now,
         };
         self.conn.execute(
-            "INSERT INTO tasks (id, title, notes, due_at, completed, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
+            "INSERT INTO tasks (id, title, notes, due_at, recurrence, completed, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7)",
             params![
                 task.id,
                 task.title,
                 task.notes,
                 task.due_at,
+                task.recurrence,
                 task.created_at,
                 task.updated_at
             ],
         )?;
         Ok(task)
+    }
+
+    /// Move a recurring task to its next occurrence. The expected due timestamp
+    /// prevents an old scan from advancing a task that was rescheduled meanwhile.
+    pub fn advance_recurring_task(
+        &self,
+        id: &str,
+        expected_due: i64,
+    ) -> Result<Option<Task>, AppError> {
+        let current: Option<Task> = self
+            .conn
+            .query_row(
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at
+                 FROM tasks WHERE id = ?1 AND completed = 0 AND due_at = ?2",
+                params![id, expected_due],
+                Self::task_from_row,
+            )
+            .optional()?;
+        let Some(task) = current else {
+            return Ok(None);
+        };
+        let Some(text) = task.recurrence.as_deref() else {
+            return Ok(None);
+        };
+        let rule = recurrence_rule(text)?;
+        let next_due = rule.advance_past(expected_due, now_secs());
+        self.conn.execute(
+            "UPDATE tasks SET due_at = ?2, updated_at = ?3 WHERE id = ?1 AND due_at = ?4",
+            params![id, next_due, now_secs(), expected_due],
+        )?;
+        self.conn
+            .query_row(
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at
+                 FROM tasks WHERE id = ?1",
+                params![id],
+                Self::task_from_row,
+            )
+            .optional()
+            .map_err(AppError::from)
     }
 
     pub fn complete_task(&self, id: &str) -> Result<Task, AppError> {
@@ -215,7 +294,7 @@ impl Store {
         }
         self.conn
             .query_row(
-                "SELECT id, title, notes, due_at, completed, created_at, updated_at FROM tasks WHERE id = ?1",
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at FROM tasks WHERE id = ?1",
                 params![id],
                 Self::task_from_row,
             )
@@ -228,14 +307,15 @@ impl Store {
             task_id: row.get(1)?,
             message: row.get(2)?,
             due_at: row.get(3)?,
-            fired: row.get::<_, i64>(4)? != 0,
-            created_at: row.get(5)?,
+            recurrence: row.get(4)?,
+            fired: row.get::<_, i64>(5)? != 0,
+            created_at: row.get(6)?,
         })
     }
 
     pub fn list_reminders(&self) -> Result<Vec<Reminder>, AppError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, task_id, message, due_at, fired, created_at FROM reminders
+            "SELECT id, task_id, message, due_at, recurrence, fired, created_at FROM reminders
              ORDER BY due_at ASC",
         )?;
         let rows = stmt.query_map([], Self::reminder_from_row)?;
@@ -245,29 +325,37 @@ impl Store {
     pub fn create_reminder(
         &self,
         message: String,
-        due_at: i64,
+        due_at: Option<i64>,
         task_id: Option<String>,
+        recurrence: Option<&str>,
     ) -> Result<Reminder, AppError> {
         let message = message.trim().to_string();
         if message.is_empty() {
             return Err(AppError::InvalidInput("reminder message is required".into()));
         }
+        let now = now_secs();
+        let recurrence = normalize_recurrence(recurrence)?;
+        let due_at = recurring_due(due_at, &recurrence, now)?.ok_or_else(|| {
+            AppError::InvalidInput("reminder needs a time or a repeat schedule".into())
+        })?;
         let reminder = Reminder {
             id: uuid::Uuid::new_v4().to_string(),
             task_id,
             message,
             due_at,
+            recurrence,
             fired: false,
-            created_at: now_secs(),
+            created_at: now,
         };
         self.conn.execute(
-            "INSERT INTO reminders (id, task_id, message, due_at, fired, created_at)
-             VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+            "INSERT INTO reminders (id, task_id, message, due_at, recurrence, fired, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)",
             params![
                 reminder.id,
                 reminder.task_id,
                 reminder.message,
                 reminder.due_at,
+                reminder.recurrence,
                 reminder.created_at
             ],
         )?;
@@ -277,17 +365,37 @@ impl Store {
     pub fn fire_due_reminders(&self) -> Result<Vec<Reminder>, AppError> {
         let now = now_secs();
         let mut stmt = self.conn.prepare(
-            "SELECT id, task_id, message, due_at, fired, created_at FROM reminders
+            "SELECT id, task_id, message, due_at, recurrence, fired, created_at FROM reminders
              WHERE fired = 0 AND due_at <= ?1 ORDER BY due_at ASC",
         )?;
         let due = stmt
             .query_map(params![now], Self::reminder_from_row)?
             .collect::<Result<Vec<_>, _>>()?;
         for reminder in &due {
-            self.conn.execute(
-                "UPDATE reminders SET fired = 1 WHERE id = ?1",
-                params![reminder.id],
-            )?;
+            let repeating = match reminder.recurrence.as_deref() {
+                Some(text) => match recurrence_rule(text) {
+                    Ok(rule) => Some(rule.advance_past(reminder.due_at, now)),
+                    Err(error) => {
+                        eprintln!("[jarvis] invalid stored recurrence: {error}");
+                        None
+                    }
+                },
+                None => None,
+            };
+            match repeating {
+                Some(next_due) => {
+                    self.conn.execute(
+                        "UPDATE reminders SET due_at = ?2, fired = 0 WHERE id = ?1",
+                        params![reminder.id, next_due],
+                    )?;
+                }
+                None => {
+                    self.conn.execute(
+                        "UPDATE reminders SET fired = 1 WHERE id = ?1",
+                        params![reminder.id],
+                    )?;
+                }
+            }
         }
         Ok(due)
     }
@@ -461,5 +569,65 @@ impl ActionStatus {
             ActionStatus::Denied => "denied",
             ActionStatus::Expired => "expired",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_store() -> Store {
+        Store::open(PathBuf::from(":memory:")).expect("in-memory store")
+    }
+
+    #[test]
+    fn recurring_reminders_advance_without_becoming_delivered() {
+        let store = test_store();
+        let now = now_secs();
+        store
+            .conn
+            .execute(
+                "INSERT INTO reminders (id, task_id, message, due_at, recurrence, fired, created_at)
+                 VALUES (?1, NULL, ?2, ?3, ?4, 0, ?5)",
+                params!["repeat", "Hydrate", now - 60, "every hour", now],
+            )
+            .expect("insert recurring reminder");
+
+        let due = store.fire_due_reminders().expect("fire due reminders");
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].id, "repeat");
+
+        let reminders = store.list_reminders().expect("list reminders");
+        let reminder = reminders
+            .iter()
+            .find(|item| item.id == "repeat")
+            .expect("recurring reminder");
+        assert!(!reminder.fired);
+        assert!(reminder.due_at > now);
+        assert_eq!(reminder.recurrence.as_deref(), Some("every hour"));
+    }
+
+    #[test]
+    fn one_shot_reminders_are_marked_delivered() {
+        let store = test_store();
+        let now = now_secs();
+        store
+            .conn
+            .execute(
+                "INSERT INTO reminders (id, task_id, message, due_at, recurrence, fired, created_at)
+                 VALUES (?1, NULL, ?2, ?3, NULL, 0, ?4)",
+                params!["once", "Standup", now - 60, now],
+            )
+            .expect("insert one-shot reminder");
+
+        let due = store.fire_due_reminders().expect("fire due reminders");
+        assert_eq!(due.len(), 1);
+        let reminders = store.list_reminders().expect("list reminders");
+        let reminder = reminders
+            .iter()
+            .find(|item| item.id == "once")
+            .expect("one-shot reminder");
+        assert!(reminder.fired);
+        assert_eq!(reminder.due_at, now - 60);
     }
 }

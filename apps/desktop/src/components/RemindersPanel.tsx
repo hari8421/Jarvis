@@ -6,6 +6,7 @@ export function RemindersPanel() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
+  const [recurrence, setRecurrence] = useState("");
   const [error, setError] = useState("");
 
   const refresh = () => {
@@ -18,12 +19,16 @@ export function RemindersPanel() {
   useEffect(refresh, []);
 
   const add = async () => {
-    const due = new Date(when);
-    if (!title.trim() || Number.isNaN(due.getTime())) return;
+    const due = when ? new Date(when) : null;
+    const repeat = recurrence.trim();
+    if (!title.trim() || (when && (!due || Number.isNaN(due.getTime()))) || (!when && !repeat)) {
+      return;
+    }
     try {
-      await api.createReminder(title.trim(), due.toISOString());
+      await api.createReminder(title.trim(), due?.toISOString(), repeat || undefined);
       setTitle("");
       setWhen("");
+      setRecurrence("");
       setError("");
       refresh();
     } catch (reason) {
@@ -56,13 +61,29 @@ export function RemindersPanel() {
           Set
         </button>
       </div>
+      <div className="inline-form schedule-form">
+        <label htmlFor="reminder-repeat">Repeat (optional)</label>
+        <input
+          id="reminder-repeat"
+          aria-label="Reminder repeat schedule"
+          value={recurrence}
+          placeholder="every hour, weekly, monthly…"
+          onChange={(event) => setRecurrence(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void add();
+          }}
+        />
+      </div>
       <ul className="list">
         {reminders.length === 0 && <li className="empty">No reminders scheduled.</li>}
         {reminders.map((reminder) => (
           <li key={reminder.id} className="task">
             <div>
               <strong>{reminder.title}</strong>
-              <small>{new Date(reminder.remind_at).toLocaleString()}</small>
+              <small>
+                {new Date(reminder.remind_at).toLocaleString()}
+                {reminder.recurrence ? ` · ${reminder.recurrence}` : ""}
+              </small>
             </div>
             <span className="chip">{reminder.delivered ? "Delivered" : "Scheduled"}</span>
           </li>

@@ -10,7 +10,7 @@
    - **System** — quick machine snapshot and app status
 3. Click the dock (or press `⌘/Ctrl + Shift + J`) to open the dashboard.
 4. Ask Jarvis naturally in chat. It can read local data and the web, then propose actions.
-5. When a reminder fires or a scheduled task becomes due, the avatar walks across the bottom of the screen carrying the message.
+5. When a reminder fires, a scheduled task becomes due, or a repeating schedule reaches its next occurrence, the avatar walks across the bottom of the screen carrying the message.
 
 ## Example prompts
 
@@ -34,7 +34,19 @@ Remind me to review the deploy checklist at 4 PM.
 Add "write weekly review" to my tasks for Friday.
 ```
 
-For the last two, Jarvis will show an **Approve / Deny** card before doing anything.
+```text
+Remind me to hydrate every one hour.
+```
+
+```text
+Set a monthly reminder to reconcile expenses.
+```
+
+```text
+Add "review goals" to my tasks yearly.
+```
+
+For the scheduling examples, Jarvis will show an **Approve / Deny** card before doing anything.
 
 ## Managing confirmations
 
@@ -42,7 +54,7 @@ Pending actions expire after 5 minutes. You can review them in **Chat → Pendin
 
 ## Reminders
 
-Reminders are delivered through the desktop notification system. When one fires, the avatar walks across the bottom of the screen with the reminder text in a bubble. On Android, the companion app creates a notification channel and re-arms reminders after reboot. Enable notification permission when prompted.
+Reminders are delivered through the desktop notification system. When one fires, the avatar walks across the bottom of the screen with the reminder text in a bubble. Repeating reminders stay scheduled and advance to their next occurrence automatically. On Android, the companion app creates a notification channel and re-arms reminders after reboot. Enable notification permission when prompted.
 
 ## Walking avatar and schedules
 
@@ -51,7 +63,7 @@ The avatar lives in the bottom dock. It walks from left to right across the stri
 - a **reminder** becomes due (created in chat, in **Reminders**, or through the bridge)
 - a **scheduled task** becomes due (set with a due time in **Tasks**, or by telling Jarvis in chat)
 
-Each walk shows a bubble with the reminder/task text, and a due task is announced only once. You can preview the animation with **Settings → Test walk** or:
+Each walk shows a bubble with the reminder/task text. A one-off item is announced once; a repeating item walks again at every new occurrence. You can preview the animation with **Settings → Test walk** or:
 
 ```bash
 curl -X POST http://127.0.0.1:17890/api/walk \
@@ -66,6 +78,18 @@ Add "review PRs" to my tasks for 4:30 PM.
 ```
 
 Jarvis computes the Unix timestamp from the current machine time, asks for approval, and the avatar walks at 4:30 PM once you approve. You can also set a due time directly in **Tasks → Schedule**.
+
+For a repeating schedule, add a repeat phrase in chat or in the **Repeat (optional)** field in **Tasks** or **Reminders**. Supported forms include:
+
+| Say or enter | Result |
+| --- | --- |
+| `every one hour`, `hourly` | Every hour |
+| `every 15 minutes`, `every half hour` | Fixed sub-hour intervals |
+| `daily`, `weekly` | Once per day or week |
+| `monthly`, `quarterly`, `yearly`, `annually` | Calendar months/years |
+| `every 3 days`, `every other week`, `every 2 months` | Arbitrary intervals |
+
+An optional due time sets the first occurrence; without one, the first occurrence is one interval from now. If the app is closed when an occurrence passes, the schedule jumps to the next future occurrence instead of replaying every missed one.
 
 ## Local model selection
 

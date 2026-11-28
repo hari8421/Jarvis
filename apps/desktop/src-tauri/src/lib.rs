@@ -6,6 +6,7 @@ mod models;
 mod news;
 mod providers;
 mod scheduler;
+mod schedule;
 mod scrape;
 mod store;
 mod system_info;

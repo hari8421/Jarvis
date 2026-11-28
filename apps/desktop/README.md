@@ -35,6 +35,7 @@ Artifacts: `src-tauri/target/release/bundle/`.
 | `src-tauri/src/providers.rs` | Ollama/LM Studio detection and chat |
 | `src-tauri/src/agent.rs` | Tool-call loop and confirmation flow |
 | `src-tauri/src/tools.rs` | Read-only and mutating tool implementations |
-| `src-tauri/src/store.rs` | SQLite persistence |
+| `src-tauri/src/store.rs` | SQLite persistence and recurring due-time advancement |
+| `src-tauri/src/schedule.rs` | Natural recurrence parsing and next-occurrence calculation |
 | `src-tauri/src/bridge.rs` | Axum bridge matching `packages/contracts/openapi.yaml` |
 | `src-tauri/src/scheduler.rs` | Bottom-dock pulse events, due reminders/tasks, walking cues |

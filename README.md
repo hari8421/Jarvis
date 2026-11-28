@@ -2,7 +2,7 @@
 
 A personal assistant that lives at the bottom of your screen, learns with you, keeps your tasks and reminders straight, scrapes pages you ask about, and delivers important tech news — powered by your own local models.
 
-> **Status:** Phase 1 MVP implemented and verified. The dock now includes a walking avatar triggered by due reminders and scheduled tasks, and LM Studio's currently loaded model (e.g. `qwen/qwen3.5-9b`) is auto-selected. The repository contains the Tauri desktop hub, Kotlin Android companion, shared API contract, avatar assets, CI, and docs. Desktop checks, Rust tests, the full Android build, and contract lint all pass locally. Windows installers are produced by CI from the same source. See [ROADMAP](docs/ROADMAP.md).
+> **Status:** Phase 1 MVP implemented and verified. The dock includes a walking avatar triggered by due or repeating reminders and tasks, supports natural recurrence such as `every hour`, `monthly`, and `yearly`, and LM Studio's currently loaded model (e.g. `qwen/qwen3.5-9b`) is auto-selected. The repository contains the Tauri desktop hub, Kotlin Android companion, shared API contract, avatar assets, CI, and docs. Desktop checks, Rust tests, the full Android build, and contract lint all pass locally. Windows installers are produced by CI from the same source. See [ROADMAP](docs/ROADMAP.md).
 
 ---
 
@@ -13,7 +13,7 @@ A personal assistant that lives at the bottom of your screen, learns with you, k
 | **Always-available dock** | A transparent, always-on-top strip at the bottom of the screen that cycles through useful cards; a walking avatar crosses above it when something is due. |
 | **Walking avatar** | An original red-and-gold Iron Man–style armored helmet walks across the bottom of the screen with a message bubble when reminders or scheduled tasks are due. Use **Settings → Test walk** to preview it. |
 | **Chat with local models** | Auto-detects **Ollama** (`11434`) and **LM Studio** (`1234`), prefers the model currently loaded in the runner, and lets you switch models. |
-| **Tasks & reminders** | Create, complete, schedule, and review tasks. Due items notify you, walk the avatar, and require confirmation to create. |
+| **Tasks & reminders** | Create, complete, schedule, and review tasks. One-off and repeating schedules notify you and walk the avatar; creating them requires confirmation. Repeat phrases include `every 15 minutes`, `hourly`, `daily`, `weekly`, `monthly`, and `yearly`. |
 | **Learning companion** | Suggests a short learning prompt during each "system walk-through" pulse. |
 | **Tech news** | Pulls high-signal stories from the Hacker News API and summarizes them with your local model. |
 | **Web scraping** | Fetches a URL and extracts title, description, and readable text for the model. |
@@ -115,6 +115,14 @@ Health check:
 
 ```bash
 curl http://127.0.0.1:17890/health
+```
+
+Create a repeating task over HTTP:
+
+```bash
+curl -X POST http://127.0.0.1:17890/api/tasks \
+  -H 'content-type: application/json' \
+  -d '{"title":"Review notes","recurrence":"every 2 weeks"}'
 ```
 
 Preview the walking avatar over HTTP (also available from **Settings → Test walk**):

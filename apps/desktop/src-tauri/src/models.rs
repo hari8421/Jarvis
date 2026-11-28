@@ -70,6 +70,8 @@ pub struct Task {
     pub notes: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recurrence: Option<String>,
     pub completed: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -82,6 +84,8 @@ pub struct Reminder {
     pub task_id: Option<String>,
     pub message: String,
     pub due_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recurrence: Option<String>,
     pub fired: bool,
     pub created_at: i64,
 }
@@ -292,6 +296,8 @@ pub mod api {
         pub notes: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub due_at: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub recurrence: Option<String>,
         pub completed: bool,
         pub created_at: String,
     }
@@ -303,6 +309,7 @@ pub mod api {
                 title: task.title.clone(),
                 notes: task.notes.clone(),
                 due_at: task.due_at.map(api::iso),
+                recurrence: task.recurrence.clone(),
                 completed: task.completed,
                 created_at: iso(task.created_at),
             }
@@ -316,6 +323,8 @@ pub mod api {
         pub task_id: Option<String>,
         pub title: String,
         pub remind_at: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub recurrence: Option<String>,
         pub delivered: bool,
     }
 
@@ -326,6 +335,7 @@ pub mod api {
                 task_id: reminder.task_id.clone(),
                 title: reminder.message.clone(),
                 remind_at: iso(reminder.due_at),
+                recurrence: reminder.recurrence.clone(),
                 delivered: reminder.fired,
             }
         }

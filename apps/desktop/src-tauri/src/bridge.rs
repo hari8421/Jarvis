@@ -49,12 +49,17 @@ struct CreateTaskBody {
     notes: Option<String>,
     #[serde(default)]
     due_at: Option<String>,
+    #[serde(default)]
+    recurrence: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct CreateReminderBody {
     title: String,
-    remind_at: String,
+    #[serde(default)]
+    remind_at: Option<String>,
+    #[serde(default)]
+    recurrence: Option<String>,
     #[serde(default)]
     task_id: Option<String>,
 }
@@ -173,10 +178,12 @@ async fn create_task(
     Json(body): Json<CreateTaskBody>,
 ) -> Result<(StatusCode, Json<ApiTask>), ApiError> {
     let due_at = body.due_at.and_then(|value| api::parse_iso(&value));
-    let task = state
-        .service
-        .store()
-        .create_task(body.title, body.notes, due_at)?;
+    let task = state.service.store().create_task(
+        body.title,
+        body.notes,
+        due_at,
+        body.recurrence.as_deref(),
+    )?;
     Ok((StatusCode::CREATED, Json(ApiTask::from(&task))))
 }
 
@@ -199,15 +206,25 @@ async fn create_reminder(
     State(state): State<BridgeState>,
     Json(body): Json<CreateReminderBody>,
 ) -> Result<(StatusCode, Json<ApiReminder>), ApiError> {
-    let due_at = api::parse_iso(&body.remind_at).ok_or_else(|| {
-        ApiError(AppError::InvalidInput(
-            "remind_at must be an RFC 3339 timestamp".into(),
-        ))
-    })?;
-    let reminder = state
-        .service
-        .store()
-        .create_reminder(body.title, due_at, body.task_id)?;
+    let due_at = match body.remind_at {
+        Some(value) => Some(api::parse_iso(&value).ok_or_else(|| {
+            ApiError(AppError::InvalidInput(
+                "remind_at must be an RFC 3339 timestamp".into(),
+            ))
+        })?),
+        None => None,
+    };
+    if due_at.is_none() && body.recurrence.as_deref().unwrap_or("").trim().is_empty() {
+        return Err(ApiError(AppError::InvalidInput(
+            "remind_at or recurrence is required".into(),
+        )));
+    }
+    let reminder = state.service.store().create_reminder(
+        body.title,
+        due_at,
+        body.task_id,
+        body.recurrence.as_deref(),
+    )?;
     Ok((StatusCode::CREATED, Json(ApiReminder::from(&reminder))))
 }
 

@@ -14,12 +14,13 @@
 - Autostart, global shortcut, tray menu, notifications
 - Provider auto-detection for Ollama and LM Studio, preferring the loaded model
 - Chat with tool-call loop and schedule-aware system prompt
+- Natural recurrence parser and repeating task/reminder schedules
 - Read-only tools: tasks, news, scrape, system info
 - Mutating tools with confirmation: add/complete task, set reminder, open URL
 - SQLite persistence
 - Local bridge with health/models/chat/tasks/news/scrape endpoints
 - Pulse scheduler with rotating bottom-dock cards
-- Walking avatar triggered by due reminders and scheduled tasks
+- Walking avatar triggered by due and repeating reminders/tasks
 - Local bridge walk endpoints (`POST /api/walk`, `GET /api/walk/last`)
 - React UI components and tests
 

@@ -30,8 +30,8 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "add_task",
-            "Create a new task with an optional schedule (due_at Unix seconds or due_in_seconds). Requires user confirmation.",
-            json!({ "type": "object", "properties": { "title": { "type": "string" }, "notes": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" } }, "required": ["title"] }),
+            "Create a new task. Use recurrence for repeating schedules ('every hour', 'daily', 'monthly', 'yearly', 'every 15 minutes'); due_at/due_in_seconds set a one-off time or the first occurrence. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "title": { "type": "string" }, "notes": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "recurrence": { "type": "string" } }, "required": ["title"] }),
         ),
         spec(
             "complete_task",
@@ -40,8 +40,8 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "set_reminder",
-            "Create a reminder at an absolute Unix timestamp (due_at) or in due_in_seconds. Requires user confirmation.",
-            json!({ "type": "object", "properties": { "message": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "task_id": { "type": "string" } }, "required": ["message"] }),
+            "Create a reminder. Use recurrence for repeating schedules ('every hour', 'weekly', 'monthly', 'yearly', 'every 2 days'); due_at/due_in_seconds set a one-off time or the first occurrence. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "message": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "task_id": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["message"] }),
         ),
         spec(
             "open_url",
@@ -55,6 +55,17 @@ fn spec(name: &str, description: &str, parameters: Value) -> Value {
     json!({ "name": name, "description": description, "parameters": parameters })
 }
 
+/// Accept the documented `recurrence` string, with a couple of tolerant aliases
+/// for models that prefer `repeat` or `schedule`.
+fn recurrence_arg(args: &Value) -> Option<String> {
+    ["recurrence", "repeat", "schedule"]
+        .iter()
+        .find_map(|key| args[*key].as_str())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
 pub fn is_mutating(name: &str) -> bool {
     MUTATING_TOOLS.contains(&name)
 }
@@ -62,12 +73,16 @@ pub fn is_mutating(name: &str) -> bool {
 pub fn summary(name: &str, args: &Value) -> String {
     let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
     let schedule = || {
-        if let Some(due_at) = args["due_at"].as_i64() {
+        let when = if let Some(due_at) = args["due_at"].as_i64() {
             format!(" at {}", crate::models::api::iso(due_at))
         } else if let Some(seconds) = args["due_in_seconds"].as_i64() {
             format!(" in {}s", seconds.max(0))
         } else {
             String::new()
+        };
+        match recurrence_arg(args) {
+            Some(recurrence) => format!("{when} ({recurrence})"),
+            None => when,
         }
     };
     match name {
@@ -106,8 +121,14 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
                     .as_i64()
                     .map(|seconds| crate::models::now_secs() + seconds.max(0))
             });
+            let recurrence = recurrence_arg(args);
             Ok(serde_json::to_string(
-                &service.store().create_task(title.to_string(), notes, due_at)?,
+                &service.store().create_task(
+                    title.to_string(),
+                    notes,
+                    due_at,
+                    recurrence.as_deref(),
+                )?,
             )?)
         }
         "complete_task" => {
@@ -120,21 +141,25 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
             let message = args["message"]
                 .as_str()
                 .ok_or_else(|| AppError::InvalidInput("set_reminder requires a message".into()))?;
-            let due_at = args["due_at"]
-                .as_i64()
-                .or_else(|| {
-                    args["due_in_seconds"]
-                        .as_i64()
-                        .map(|seconds| crate::models::now_secs() + seconds.max(0))
-                })
-                .ok_or_else(|| {
-                    AppError::InvalidInput("set_reminder requires due_at or due_in_seconds".into())
-                })?;
+            let due_at = args["due_at"].as_i64().or_else(|| {
+                args["due_in_seconds"]
+                    .as_i64()
+                    .map(|seconds| crate::models::now_secs() + seconds.max(0))
+            });
+            let recurrence = recurrence_arg(args);
+            if due_at.is_none() && recurrence.is_none() {
+                return Err(AppError::InvalidInput(
+                    "set_reminder requires due_at, due_in_seconds, or recurrence".into(),
+                ));
+            }
             let task_id = args["task_id"].as_str().map(str::to_string);
             Ok(serde_json::to_string(
-                &service
-                    .store()
-                    .create_reminder(message.to_string(), due_at, task_id)?,
+                &service.store().create_reminder(
+                    message.to_string(),
+                    due_at,
+                    task_id,
+                    recurrence.as_deref(),
+                )?,
             )?)
         }
         "open_url" => {
@@ -163,15 +188,22 @@ mod tests {
             summary("set_reminder", &json!({ "message": "Check", "due_in_seconds": 60 }))
                 .contains(" in 60s")
         );
+        assert!(summary(
+            "set_reminder",
+            &json!({ "message": "Water", "recurrence": "every hour" })
+        )
+        .contains("(every hour)"));
     }
 
     #[test]
-    fn add_task_accepts_due_time() {
+    fn tool_specs_accept_recurrence() {
         let specs = tool_specs();
-        let add_task = specs
-            .iter()
-            .find(|spec| spec["name"] == "add_task")
-            .expect("add_task tool spec");
-        assert!(add_task["parameters"]["properties"]["due_at"].is_object());
+        for name in ["add_task", "set_reminder"] {
+            let spec = specs
+                .iter()
+                .find(|spec| spec["name"] == name)
+                .unwrap_or_else(|| panic!("{name} tool spec"));
+            assert!(spec["parameters"]["properties"]["recurrence"].is_object());
+        }
     }
 }

@@ -26,7 +26,8 @@ pub struct SchedulerState {
     pub current_pulse: Option<PulseEvent>,
     pub paused: bool,
     pub module_index: usize,
-    /// Tasks already announced so a due task walks across the dock only once.
+    /// Announced occurrences keyed by task id + due timestamp, so one-shot tasks
+    /// fire once while recurring tasks walk again on every new occurrence.
     pub announced_tasks: HashSet<String>,
     /// Most recent walking cue, exposed on the bridge for diagnostics and companions.
     pub last_walk: Option<WalkEvent>,
@@ -151,16 +152,23 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
     for task in tasks.into_iter().filter(|task| {
         !task.completed && task.due_at.map(|due| due <= now).unwrap_or(false)
     }) {
+        let occurrence = task.due_at.unwrap_or(now);
+        let announcement_key = format!("{}@{}", task.id, occurrence);
         let mut guard = match state.lock() {
             Ok(guard) => guard,
             Err(_) => continue,
         };
-        if !guard.announced_tasks.insert(task.id.clone()) {
+        if !guard.announced_tasks.insert(announcement_key) {
             continue;
         }
         drop(guard);
 
-        let message = format!("Task due: {}", task.title);
+        let repeat = task
+            .recurrence
+            .as_deref()
+            .map(|rule| format!(" · {rule}"))
+            .unwrap_or_default();
+        let message = format!("Task due: {}{}", task.title, repeat);
         let _ = app.emit("jarvis-task-due", &task);
         emit_walk(
             app,
@@ -170,6 +178,11 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
             message.clone(),
             task.due_at,
         );
+        if let Some(due) = task.due_at {
+            if let Err(error) = service.store().advance_recurring_task(&task.id, due) {
+                eprintln!("[jarvis] could not advance recurring task: {error}");
+            }
+        }
         if notifications {
             let _ = app
                 .notification()
@@ -239,9 +252,14 @@ fn task_pulse(service: &Service) -> (String, String, serde_json::Value) {
                 .due_at
                 .map(format_due)
                 .unwrap_or_else(|| "no due time".to_string());
+            let repeat = task
+                .recurrence
+                .as_deref()
+                .map(|rule| format!(" · {rule}"))
+                .unwrap_or_default();
             (
                 "Next up".to_string(),
-                format!("{} — due {}", task.title, due),
+                format!("{} — due {}{}", task.title, due, repeat),
                 json!({ "open_tasks": open.len(), "task_id": task.id }),
             )
         }

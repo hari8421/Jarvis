@@ -51,12 +51,14 @@ class JarvisRepository(
         title: String,
         notes: String? = null,
         dueAt: String? = null,
+        recurrence: String? = null,
     ): Task {
         val created = api.createTask(
             CreateTaskRequest(
                 title = title,
                 notes = notes?.takeIf { it.isNotBlank() },
                 dueAt = dueAt?.takeIf { it.isNotBlank() },
+                recurrence = recurrence?.takeIf { it.isNotBlank() },
             ),
         )
         database.taskDao().upsertAll(listOf(created.toEntity()))
@@ -77,11 +79,17 @@ class JarvisRepository(
 
     suspend fun createReminder(
         title: String,
-        remindAt: String,
+        remindAt: String? = null,
         taskId: String? = null,
+        recurrence: String? = null,
     ): Reminder {
         val created = api.createReminder(
-            CreateReminderRequest(taskId = taskId, title = title, remindAt = remindAt),
+            CreateReminderRequest(
+                taskId = taskId,
+                title = title,
+                remindAt = remindAt?.takeIf { it.isNotBlank() },
+                recurrence = recurrence?.takeIf { it.isNotBlank() },
+            ),
         )
         database.reminderDao().upsertAll(listOf(created.toEntity()))
         return created

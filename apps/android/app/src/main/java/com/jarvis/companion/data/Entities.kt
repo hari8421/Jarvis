@@ -18,6 +18,7 @@ data class TaskEntity(
     val title: String,
     val notes: String? = null,
     @ColumnInfo(name = "due_at") val dueAt: String? = null,
+    val recurrence: String? = null,
     val completed: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: String,
 )
@@ -28,6 +29,7 @@ data class ReminderEntity(
     @ColumnInfo(name = "task_id") val taskId: String? = null,
     val title: String,
     @ColumnInfo(name = "remind_at") val remindAt: String,
+    val recurrence: String? = null,
     val delivered: Boolean = false,
 )
 
@@ -72,6 +74,7 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     title = title,
     notes = notes,
     dueAt = dueAt,
+    recurrence = recurrence,
     completed = completed,
     createdAt = createdAt,
 )
@@ -81,6 +84,7 @@ fun TaskEntity.toDto(): Task = Task(
     title = title,
     notes = notes,
     dueAt = dueAt,
+    recurrence = recurrence,
     completed = completed,
     createdAt = createdAt,
 )
@@ -90,6 +94,7 @@ fun Reminder.toEntity(): ReminderEntity = ReminderEntity(
     taskId = taskId,
     title = title,
     remindAt = remindAt,
+    recurrence = recurrence,
     delivered = delivered,
 )
 
@@ -98,5 +103,6 @@ fun ReminderEntity.toDto(): Reminder = Reminder(
     taskId = taskId,
     title = title,
     remindAt = remindAt,
+    recurrence = recurrence,
     delivered = delivered,
 )

@@ -51,6 +51,7 @@ export interface Task {
   title: string;
   notes?: string;
   due_at?: string;
+  recurrence?: string;
   completed: boolean;
   created_at: string;
 }
@@ -59,6 +60,7 @@ export interface CreateTaskRequest {
   title: string;
   notes?: string;
   due_at?: string;
+  recurrence?: string;
 }
 
 export interface Reminder {
@@ -66,12 +68,14 @@ export interface Reminder {
   task_id?: string;
   title: string;
   remind_at: string;
+  recurrence?: string;
   delivered: boolean;
 }
 
 export interface CreateReminderRequest {
   title: string;
-  remind_at: string;
+  remind_at?: string;
+  recurrence?: string;
   task_id?: string;
 }
 

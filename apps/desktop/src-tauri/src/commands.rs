@@ -119,9 +119,12 @@ pub fn create_task(
     title: String,
     notes: Option<String>,
     due_at: Option<String>,
+    recurrence: Option<String>,
 ) -> CommandResult<ApiTask> {
     let due_at = due_at.and_then(|value| api::parse_iso(&value));
-    let task = service.store().create_task(title, notes, due_at)?;
+    let task = service
+        .store()
+        .create_task(title, notes, due_at, recurrence.as_deref())?;
     Ok(ApiTask::from(&task))
 }
 
@@ -146,11 +149,24 @@ pub fn list_reminders(
 pub fn create_reminder(
     service: tauri::State<'_, Arc<Service>>,
     title: String,
-    remind_at: String,
+    remind_at: Option<String>,
+    recurrence: Option<String>,
 ) -> CommandResult<ApiReminder> {
-    let due_at = api::parse_iso(&remind_at)
-        .ok_or_else(|| AppError::InvalidInput("remind_at must be an RFC 3339 timestamp".into()))?;
-    let reminder: Reminder = service.store().create_reminder(title, due_at, None)?;
+    let due_at = match remind_at {
+        Some(value) => Some(api::parse_iso(&value).ok_or_else(|| {
+            AppError::InvalidInput("remind_at must be an RFC 3339 timestamp".into())
+        })?),
+        None => None,
+    };
+    if due_at.is_none() && recurrence.as_deref().unwrap_or("").trim().is_empty() {
+        return Err(AppError::InvalidInput(
+            "remind_at or recurrence is required".into(),
+        )
+        .into());
+    }
+    let reminder: Reminder = service
+        .store()
+        .create_reminder(title, due_at, None, recurrence.as_deref())?;
     Ok(ApiReminder::from(&reminder))
 }
 

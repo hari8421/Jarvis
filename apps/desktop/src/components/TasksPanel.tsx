@@ -7,6 +7,7 @@ export function TasksPanel() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
+  const [recurrence, setRecurrence] = useState("");
   const [error, setError] = useState("");
 
   const refresh = () => {
@@ -23,9 +24,10 @@ export function TasksPanel() {
     try {
       const dueAt = due ? new Date(due).toISOString() : undefined;
       if (dueAt && Number.isNaN(Date.parse(dueAt))) return;
-      await api.createTask(title.trim(), undefined, dueAt);
+      await api.createTask(title.trim(), undefined, dueAt, recurrence.trim() || undefined);
       setTitle("");
       setDue("");
+      setRecurrence("");
       setError("");
       refresh();
     } catch (reason) {
@@ -74,6 +76,19 @@ export function TasksPanel() {
           onChange={(event) => setDue(event.target.value)}
         />
       </div>
+      <div className="inline-form schedule-form">
+        <label htmlFor="task-repeat">Repeat (optional)</label>
+        <input
+          id="task-repeat"
+          aria-label="Task repeat schedule"
+          value={recurrence}
+          placeholder="every hour, daily, monthly, yearly…"
+          onChange={(event) => setRecurrence(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void add();
+          }}
+        />
+      </div>
       <ul className="list">
         {tasks.length === 0 && <li className="empty">No tasks yet.</li>}
         {tasks.map((task) => (
@@ -83,6 +98,7 @@ export function TasksPanel() {
               <small>
                 {formatRelative(task.created_at)}
                 {task.due_at ? ` · ${formatDue(task.due_at)}` : ""}
+                {task.recurrence ? ` · ${task.recurrence}` : ""}
               </small>
             </div>
             {!task.completed && (

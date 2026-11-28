@@ -483,6 +483,9 @@ components:
         due_at:
           type: string
           format: date-time
+        recurrence:
+          type: string
+          description: Normalized repeat rule, e.g. "every hour", "monthly", "every 15 minutes"
         completed:
           type: boolean
         created_at:
@@ -500,6 +503,9 @@ components:
         due_at:
           type: string
           format: date-time
+        recurrence:
+          type: string
+          description: Natural repeat phrase; the first occurrence is derived from due_at or now
 
     Reminder:
       type: object
@@ -514,12 +520,15 @@ components:
         remind_at:
           type: string
           format: date-time
+        recurrence:
+          type: string
+          description: Normalized repeat rule, e.g. "every hour" or "yearly"
         delivered:
           type: boolean
 
     CreateReminderRequest:
       type: object
-      required: [title, remind_at]
+      required: [title]
       properties:
         task_id:
           type: string
@@ -528,6 +537,10 @@ components:
         remind_at:
           type: string
           format: date-time
+          description: Optional when recurrence is supplied; otherwise the first occurrence
+        recurrence:
+          type: string
+          description: Natural repeat phrase such as "daily", "monthly", or "every 2 weeks"
 
     NewsItem:
       type: object
