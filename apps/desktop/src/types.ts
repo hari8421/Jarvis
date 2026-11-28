@@ -31,12 +31,23 @@ export interface ChatRequest {
   messages: ChatMessage[];
   model?: string;
   provider?: ProviderKind;
+  attachments?: AttachmentContext[];
 }
 
 export interface ActionRequired {
   id: string;
   tool: string;
   description: string;
+}
+
+export interface AttachmentContext {
+  name: string;
+  kind: string;
+  mime: string;
+  size: number;
+  chars: number;
+  truncated: boolean;
+  content: string;
 }
 
 export interface ChatResponse {
@@ -136,6 +147,7 @@ export interface Settings {
   model?: string;
   pulse_seconds?: number;
   notifications?: boolean;
+  sound_enabled?: boolean;
   autostart?: boolean;
   bridge_port?: number;
   bridge_expose_lan?: boolean;

@@ -42,6 +42,7 @@ pub struct Settings {
     pub model: Option<String>,
     pub pulse_seconds: u64,
     pub notifications: bool,
+    pub sound_enabled: bool,
     pub autostart: bool,
     pub bridge_port: u16,
     pub bridge_expose_lan: bool,
@@ -56,6 +57,7 @@ impl Default for Settings {
             model: None,
             pulse_seconds: 60,
             notifications: true,
+            sound_enabled: true,
             autostart: true,
             bridge_port: 17890,
             bridge_expose_lan: false,
@@ -127,6 +129,17 @@ pub struct ChatMessage {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttachmentContext {
+    pub name: String,
+    pub kind: String,
+    pub mime: String,
+    pub size: usize,
+    pub chars: usize,
+    pub truncated: bool,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatRequest {
     pub message: String,
     #[serde(default)]
@@ -135,6 +148,8 @@ pub struct ChatRequest {
     pub model: Option<String>,
     #[serde(default)]
     pub provider: Option<String>,
+    #[serde(default)]
+    pub attachments: Vec<AttachmentContext>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -269,6 +284,8 @@ pub mod api {
         pub model: Option<String>,
         #[serde(default)]
         pub provider: Option<ProviderKindDto>,
+        #[serde(default)]
+        pub attachments: Vec<AttachmentContext>,
     }
 
     #[derive(Debug, Clone, Serialize, Deserialize)]

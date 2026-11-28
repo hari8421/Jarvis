@@ -11,7 +11,12 @@ interface Props {
 }
 
 function fromNow(minutes: number): string {
-  return toDateTimeLocal(new Date(Date.now() + minutes * 60_000));
+  const date = new Date(Date.now() + minutes * 60_000);
+  // datetime-local defaults to minute precision, so round up instead of
+  // truncating seconds into a due time that has already passed.
+  if (date.getSeconds() > 0) date.setMinutes(date.getMinutes() + 1);
+  date.setSeconds(0, 0);
+  return toDateTimeLocal(date);
 }
 
 function tomorrowAt(hour: number): string {
@@ -66,6 +71,22 @@ export function ScheduleFields({
           type="button"
           className="chip chip-quiet"
           disabled={disabled}
+          onClick={() => onDueChange(fromNow(1))}
+        >
+          In 1m
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onDueChange(fromNow(5))}
+        >
+          In 5m
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
           onClick={() => onDueChange(fromNow(10))}
         >
           In 10m
@@ -96,6 +117,30 @@ export function ScheduleFields({
           }}
         >
           Daily 9 AM
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("every minute")}
+        >
+          Every minute
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("every 5 minutes")}
+        >
+          Every 5m
+        </button>
+        <button
+          type="button"
+          className="chip chip-quiet"
+          disabled={disabled}
+          onClick={() => onRecurrenceChange("every 15 minutes")}
+        >
+          Every 15m
         </button>
         <button
           type="button"

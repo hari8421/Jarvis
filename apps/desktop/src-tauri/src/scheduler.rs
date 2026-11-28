@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::error::AppError;
 use crate::models::{now_secs, PulseEvent, WalkEvent};
-use crate::{news, system_info, Service};
+use crate::{news, sound, system_info, Service};
 
 const MODULES: [&str; 4] = ["task", "learning", "news", "system"];
 const LEARNING_PROMPTS: [&str; 6] = [
@@ -20,15 +20,17 @@ const LEARNING_PROMPTS: [&str; 6] = [
     "Write down one question you want your local model to research next.",
 ];
 const DUE_CHECK_SECS: u64 = 2;
+const ANNOUNCEMENT_TTL_SECS: i64 = 86_400;
 
 #[derive(Debug)]
 pub struct SchedulerState {
     pub current_pulse: Option<PulseEvent>,
     pub paused: bool,
     pub module_index: usize,
-    /// Announced occurrences keyed by task id + due timestamp, so one-shot tasks
-    /// fire once while recurring tasks walk again on every new occurrence.
-    pub announced_tasks: HashSet<String>,
+    /// Announced occurrences keyed by task id + due timestamp, with the time
+    /// they were announced. Old keys are pruned so minute schedules cannot
+    /// grow this set without limit.
+    pub announced_tasks: HashMap<String, i64>,
     /// Most recent walking cue, exposed on the bridge for diagnostics and companions.
     pub last_walk: Option<WalkEvent>,
 }
@@ -39,7 +41,7 @@ impl Default for SchedulerState {
             current_pulse: None,
             paused: false,
             module_index: 0,
-            announced_tasks: HashSet::new(),
+            announced_tasks: HashMap::new(),
             last_walk: None,
         }
     }
@@ -112,7 +114,10 @@ fn publish(app: &AppHandle, state: &Arc<Mutex<SchedulerState>>, pulse: PulseEven
 /// Check reminders and scheduled tasks independently of the pulse interval so
 /// JARVIS walks across the dock at the time the user set, not up to 60s later.
 fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<SchedulerState>>) {
-    let notifications = service.settings().map(|s| s.notifications).unwrap_or(true);
+    let settings = service.settings().ok();
+    let notifications = settings.as_ref().map(|s| s.notifications).unwrap_or(true);
+    let sound_enabled = settings.as_ref().map(|s| s.sound_enabled).unwrap_or(true);
+    let mut should_play_sound = false;
 
     let reminders = match service.store().fire_due_reminders() {
         Ok(reminders) => reminders,
@@ -139,6 +144,7 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
                 .body(&reminder.message)
                 .show();
         }
+        should_play_sound = true;
     }
 
     let now = now_secs();
@@ -154,14 +160,21 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
     }) {
         let occurrence = task.due_at.unwrap_or(now);
         let announcement_key = format!("{}@{}", task.id, occurrence);
-        let mut guard = match state.lock() {
-            Ok(guard) => guard,
-            Err(_) => continue,
-        };
-        if !guard.announced_tasks.insert(announcement_key) {
-            continue;
+        if let Ok(mut guard) = state.lock() {
+            guard
+                .announced_tasks
+                .retain(|_, announced_at| now - *announced_at < ANNOUNCEMENT_TTL_SECS);
+            if guard.announced_tasks.contains_key(&announcement_key) {
+                continue;
+            }
         }
-        drop(guard);
+
+        if let Some(due) = task.due_at {
+            if let Err(error) = service.store().advance_recurring_task(&task.id, due) {
+                eprintln!("[jarvis] could not advance recurring task: {error}");
+                continue;
+            }
+        }
 
         let repeat = task
             .recurrence
@@ -178,11 +191,6 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
             message.clone(),
             task.due_at,
         );
-        if let Some(due) = task.due_at {
-            if let Err(error) = service.store().advance_recurring_task(&task.id, due) {
-                eprintln!("[jarvis] could not advance recurring task: {error}");
-            }
-        }
         if notifications {
             let _ = app
                 .notification()
@@ -191,6 +199,14 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
                 .body(&message)
                 .show();
         }
+        if let Ok(mut guard) = state.lock() {
+            guard.announced_tasks.insert(announcement_key, now);
+        }
+        should_play_sound = true;
+    }
+
+    if should_play_sound && sound_enabled {
+        sound::play_notification();
     }
 }
 

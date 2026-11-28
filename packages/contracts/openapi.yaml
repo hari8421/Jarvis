@@ -430,6 +430,29 @@ components:
         content:
           type: string
 
+    AttachmentContext:
+      type: object
+      description: Locally extracted file context; clients must not send file contents they do not trust.
+      required: [name, kind, mime, size, chars, truncated, content]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [text, pdf, docx, image]
+        mime:
+          type: string
+        size:
+          type: integer
+          minimum: 0
+        chars:
+          type: integer
+          minimum: 0
+        truncated:
+          type: boolean
+        content:
+          type: string
+
     ChatRequest:
       type: object
       required: [messages]
@@ -443,6 +466,11 @@ components:
           description: Optional model id; defaults to configured model
         provider:
           $ref: '#/components/schemas/ProviderKind'
+        attachments:
+          type: array
+          description: Optional pre-extracted files; the desktop app fills this from its local file picker.
+          items:
+            $ref: '#/components/schemas/AttachmentContext'
 
     ActionRequired:
       type: object
@@ -639,6 +667,8 @@ components:
           minimum: 10
           maximum: 3600
         notifications:
+          type: boolean
+        sound_enabled:
           type: boolean
         autostart:
           type: boolean

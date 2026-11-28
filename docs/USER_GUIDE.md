@@ -54,7 +54,7 @@ Pending actions expire after 5 minutes. You can review them in **Chat → Pendin
 
 ## Reminders
 
-Reminders are delivered through the desktop notification system. When one fires, the avatar walks across the bottom of the screen with the reminder text in a bubble. Repeating reminders stay scheduled and advance to their next occurrence automatically. On Android, the companion app creates a notification channel and re-arms reminders after reboot. Enable notification permission when prompted.
+Reminders are delivered through the desktop notification system and a short native chime. When one fires, the avatar walks across the bottom of the screen with the reminder text in a bubble. Repeating reminders stay scheduled and advance to their next occurrence automatically. Use **Settings → Notification sound** to mute the chime while keeping visual notifications. On Android, the companion app creates a notification channel and re-arms reminders after reboot. Enable notification permission when prompted.
 
 ## Walking avatar and schedules
 
@@ -83,13 +83,26 @@ For a repeating schedule, add a repeat phrase in chat or in the **Repeat (option
 
 | Say or enter | Result |
 | --- | --- |
+| `every minute`, `minutely` | Every minute |
 | `every one hour`, `hourly` | Every hour |
-| `every 15 minutes`, `every half hour` | Fixed sub-hour intervals |
+| `every 5 minutes`, `every 15 minutes`, `every half hour` | Fixed sub-hour intervals |
 | `daily`, `weekly` | Once per day or week |
 | `monthly`, `quarterly`, `yearly`, `annually` | Calendar months/years |
 | `every 3 days`, `every other week`, `every 2 months` | Arbitrary intervals |
 
+For one-off timing, say `in 5 minutes`, `after 10m`, or `1 hour 30 minutes from now`. JARVIS converts those phrases to a due time instead of a recurrence, so they fire once. The schedule fields also have presets for `In 1m`, `In 5m`, `Every minute`, `Every 5m`, and `Every 15m`.
+
 An optional due time sets the first occurrence; without one, the first occurrence is one interval from now. If the app is closed when an occurrence passes, the schedule jumps to the next future occurrence instead of replaying every missed one.
+
+## Attachments and file analysis
+
+Use the 📎 button in the chat composer, or drop files onto the chat panel. Up to five files, 10 MB each, can be analyzed per message. JARVIS extracts readable text locally from:
+
+- text, Markdown, JSON, CSV, TSV, logs, XML, HTML, and common source/code files
+- PDF files with selectable text
+- DOCX documents
+
+Extracted text is capped at 12,000 characters and shown as an untrusted context block to the local model, with a note when it was truncated. Image attachments are shown as metadata; inspecting image pixels requires a vision-capable local model. Nothing is uploaded to a remote service.
 
 ## Local model selection
 

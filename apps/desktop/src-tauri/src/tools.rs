@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::AppError;
+use crate::schedule::Recurrence;
 use crate::{news, scrape, system_info, web_search, weather, Service};
 
 pub const MUTATING_TOOLS: &[&str] = &["add_task", "complete_task", "set_reminder", "open_url"];
@@ -40,8 +41,8 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "add_task",
-            "Create a new task. Use recurrence for repeating schedules ('every hour', 'daily', 'monthly', 'yearly', 'every 15 minutes'); due_at/due_in_seconds set a one-off time or the first occurrence. Requires user confirmation.",
-            json!({ "type": "object", "properties": { "title": { "type": "string" }, "notes": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "recurrence": { "type": "string" } }, "required": ["title"] }),
+            "Create a new task. Use recurrence for repeating schedules ('every hour', 'daily', 'monthly', 'yearly', 'every 15 minutes'). For one-off timing use due_at (Unix seconds), due_in_seconds, due_in_minutes, or when ('in 5 minutes' or an RFC 3339 timestamp). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "title": { "type": "string" }, "notes": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "due_in_minutes": { "type": "integer" }, "when": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["title"] }),
         ),
         spec(
             "complete_task",
@@ -50,8 +51,8 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "set_reminder",
-            "Create a reminder. Use recurrence for repeating schedules ('every hour', 'weekly', 'monthly', 'yearly', 'every 2 days'); due_at/due_in_seconds set a one-off time or the first occurrence. Requires user confirmation.",
-            json!({ "type": "object", "properties": { "message": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "task_id": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["message"] }),
+            "Create a reminder. Use recurrence for repeating schedules ('every hour', 'weekly', 'monthly', 'yearly', 'every 2 days', 'every minute'). For one-off timing use due_at, due_in_seconds, due_in_minutes, or when ('in 5 minutes'). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "message": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "due_in_minutes": { "type": "integer" }, "when": { "type": "string" }, "task_id": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["message"] }),
         ),
         spec(
             "open_url",
@@ -76,6 +77,62 @@ fn recurrence_arg(args: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
+fn number_arg(args: &Value, key: &str) -> Option<i64> {
+    let value = args.get(key)?;
+    value
+        .as_i64()
+        .or_else(|| value.as_u64().and_then(|number| i64::try_from(number).ok()))
+        .or_else(|| value.as_f64().map(|number| number.round() as i64))
+        .or_else(|| {
+            value
+                .as_str()
+                .and_then(|text| text.trim().replace(',', "").parse::<i64>().ok())
+        })
+}
+
+/// Resolve the scheduling arguments from all the shapes local models emit.
+/// Relative one-off phrases are converted to `due_at` so they cannot be
+/// mistaken for recurrence rules.
+fn schedule_args(args: &Value) -> Result<(Option<i64>, Option<String>), AppError> {
+    let now = crate::models::now_secs();
+    let mut due_at = number_arg(args, "due_at");
+    if due_at.is_none() {
+        due_at = number_arg(args, "due_in_seconds").map(|seconds| now + seconds.max(0));
+    }
+    if due_at.is_none() {
+        due_at = number_arg(args, "due_in_minutes").map(|minutes| now + minutes.max(0) * 60);
+    }
+    if due_at.is_none() {
+        for key in ["when", "delay", "time"] {
+            let Some(text) = args[key].as_str() else { continue };
+            if let Some(seconds) =
+                Recurrence::parse_delay_seconds(text).map_err(AppError::InvalidInput)?
+            {
+                due_at = Some(now + seconds);
+                break;
+            }
+            if let Ok(date) = chrono::DateTime::parse_from_rfc3339(text.trim()) {
+                due_at = Some(date.timestamp());
+                break;
+            }
+        }
+    }
+
+    let mut recurrence = recurrence_arg(args);
+    if let Some(text) = recurrence.as_deref() {
+        if let Some(seconds) =
+            Recurrence::parse_delay_seconds(text).map_err(AppError::InvalidInput)?
+        {
+            // Keep an explicit due time if the model supplied both shapes.
+            if due_at.is_none() {
+                due_at = Some(now + seconds);
+            }
+            recurrence = None;
+        }
+    }
+    Ok((due_at, recurrence))
+}
+
 pub fn is_mutating(name: &str) -> bool {
     MUTATING_TOOLS.contains(&name)
 }
@@ -83,14 +140,23 @@ pub fn is_mutating(name: &str) -> bool {
 pub fn summary(name: &str, args: &Value) -> String {
     let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
     let schedule = || {
-        let when = if let Some(due_at) = args["due_at"].as_i64() {
+        let when = if let Some(due_at) = number_arg(args, "due_at") {
             format!(" at {}", crate::models::api::iso(due_at))
-        } else if let Some(seconds) = args["due_in_seconds"].as_i64() {
+        } else if let Some(minutes) = number_arg(args, "due_in_minutes") {
+            format!(" in {}m", minutes.max(0))
+        } else if let Some(seconds) = number_arg(args, "due_in_seconds") {
             format!(" in {}s", seconds.max(0))
+        } else if let Some(text) = args["when"].as_str() {
+            format!(" ({text})")
         } else {
             String::new()
         };
-        match recurrence_arg(args) {
+        let recurrence = recurrence_arg(args).filter(|text| {
+            Recurrence::parse_delay_seconds(text)
+                .unwrap_or(None)
+                .is_none()
+        });
+        match recurrence {
             Some(recurrence) => format!("{when} ({recurrence})"),
             None => when,
         }
@@ -142,12 +208,7 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
                 .as_str()
                 .ok_or_else(|| AppError::InvalidInput("add_task requires a title".into()))?;
             let notes = args["notes"].as_str().map(str::to_string);
-            let due_at = args["due_at"].as_i64().or_else(|| {
-                args["due_in_seconds"]
-                    .as_i64()
-                    .map(|seconds| crate::models::now_secs() + seconds.max(0))
-            });
-            let recurrence = recurrence_arg(args);
+            let (due_at, recurrence) = schedule_args(args)?;
             Ok(serde_json::to_string(
                 &service.store().create_task(
                     title.to_string(),
@@ -167,15 +228,10 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
             let message = args["message"]
                 .as_str()
                 .ok_or_else(|| AppError::InvalidInput("set_reminder requires a message".into()))?;
-            let due_at = args["due_at"].as_i64().or_else(|| {
-                args["due_in_seconds"]
-                    .as_i64()
-                    .map(|seconds| crate::models::now_secs() + seconds.max(0))
-            });
-            let recurrence = recurrence_arg(args);
+            let (due_at, recurrence) = schedule_args(args)?;
             if due_at.is_none() && recurrence.is_none() {
                 return Err(AppError::InvalidInput(
-                    "set_reminder requires due_at, due_in_seconds, or recurrence".into(),
+                    "set_reminder requires due_at, due_in_seconds, due_in_minutes, when, or recurrence".into(),
                 ));
             }
             let task_id = args["task_id"].as_str().map(str::to_string);
@@ -219,6 +275,11 @@ mod tests {
             &json!({ "message": "Water", "recurrence": "every hour" })
         )
         .contains("(every hour)"));
+        assert!(!summary(
+            "set_reminder",
+            &json!({ "message": "Water", "recurrence": "in 5 minutes" })
+        )
+        .contains("(in 5 minutes)"));
     }
 
     #[test]
@@ -250,6 +311,35 @@ mod tests {
                 .find(|spec| spec["name"] == name)
                 .unwrap_or_else(|| panic!("{name} tool spec"));
             assert!(spec["parameters"]["properties"]["recurrence"].is_object());
+            assert!(spec["parameters"]["properties"]["due_in_minutes"].is_object());
+            assert!(spec["parameters"]["properties"]["when"].is_object());
         }
+    }
+
+    #[test]
+    fn schedule_args_handle_minutes_and_relative_phrases() {
+        let before = crate::models::now_secs();
+        let (due, recurrence) = schedule_args(&json!({ "due_in_minutes": "5" })).unwrap();
+        let due = due.expect("due time");
+        assert!(recurrence.is_none());
+        assert!(due >= before + 300 && due <= before + 301);
+
+        let (due, recurrence) =
+            schedule_args(&json!({ "recurrence": "in 10 minutes" })).unwrap();
+        assert!(due.is_some());
+        assert!(recurrence.is_none());
+
+        let explicit = 4_000_000_000_i64;
+        let (due, recurrence) = schedule_args(
+            &json!({ "due_at": explicit, "recurrence": "in 10 minutes" }),
+        )
+        .unwrap();
+        assert_eq!(due, Some(explicit));
+        assert!(recurrence.is_none());
+
+        let (due, recurrence) =
+            schedule_args(&json!({ "recurrence": "every 5 minutes" })).unwrap();
+        assert!(due.is_none());
+        assert_eq!(recurrence.as_deref(), Some("every 5 minutes"));
     }
 }

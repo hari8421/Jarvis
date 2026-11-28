@@ -10,10 +10,10 @@ use crate::models::api::{
     ApiScrapeResult, ApiSystemInfo, ApiTask, ModelsResponse, OkResult, ProviderKindDto, PulseItem,
 };
 use crate::models::{
-    ChatMessage, ChatRequest, ChatResponse, PendingAction, ProviderInfo, PulseEvent, Reminder,
-    ScrapeResult, Settings, SystemInfo, Task,
+    AttachmentContext, ChatMessage, ChatRequest, ChatResponse, PendingAction, ProviderInfo,
+    PulseEvent, Reminder, ScrapeResult, Settings, SystemInfo, Task,
 };
-use crate::{agent, news, scrape, system_info, tools, Service};
+use crate::{agent, file_analysis, news, scrape, system_info, tools, Service};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -84,6 +84,7 @@ pub async fn chat(
     history: Option<Vec<ChatMessage>>,
     model: Option<String>,
     provider: Option<String>,
+    attachments: Option<Vec<AttachmentContext>>,
 ) -> CommandResult<ApiChatResponse> {
     let response = agent::chat(
         &service,
@@ -92,10 +93,16 @@ pub async fn chat(
             history: history.unwrap_or_default(),
             model,
             provider,
+            attachments: attachments.unwrap_or_default(),
         },
     )
     .await?;
     Ok(to_api_chat(response))
+}
+
+#[tauri::command]
+pub fn analyze_attachment(name: String, mime: String, data_base64: String) -> CommandResult<AttachmentContext> {
+    file_analysis::analyze(&name, &mime, &data_base64).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -313,6 +320,9 @@ pub fn test_walk(
         guard.last_walk = Some(event.clone());
     }
     let _ = app.emit("jarvis-walk", &event);
+    if service.settings().map(|settings| settings.sound_enabled).unwrap_or(true) {
+        crate::sound::play_notification();
+    }
     Ok(OkResult { ok: true })
 }
 

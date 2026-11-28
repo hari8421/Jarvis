@@ -1,17 +1,62 @@
 import { useEffect, useRef, useState } from "react";
+import type { DragEvent } from "react";
 import { api } from "../lib/api";
 import { greeting } from "../lib/format";
-import type { ChatMessage, ModelInfo } from "../types";
+import type { AttachmentContext, ChatMessage, ModelInfo } from "../types";
 
 interface Props {
   onActionsChanged: () => void;
+}
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENTS = 5;
+
+function guessMime(name: string): string {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  const known: Record<string, string> = {
+    txt: "text/plain",
+    md: "text/markdown",
+    json: "application/json",
+    jsonl: "application/json",
+    csv: "text/csv",
+    tsv: "text/tab-separated-values",
+    html: "text/html",
+    htm: "text/html",
+    xml: "application/xml",
+    pdf: "application/pdf",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+  };
+  return known[extension] ?? "application/octet-stream";
+}
+
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function ChatPanel({ onActionsChanged }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      content: `${greeting()} Ask me for weather, news, web research, tasks, or reminders.`,
+      content: `${greeting()} Ask me for weather, news, web research, tasks, reminders, or attach a file for analysis.`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -19,7 +64,12 @@ export function ChatPanel({ onActionsChanged }: Props) {
   const [error, setError] = useState("");
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [model, setModel] = useState("");
+  const [attachments, setAttachments] = useState<AttachmentContext[]>([]);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentError, setAttachmentError] = useState("");
+  const [dragging, setDragging] = useState(false);
   const chatLogRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     Promise.all([api.listModels(), api.getSettings()])
@@ -40,19 +90,65 @@ export function ChatPanel({ onActionsChanged }: Props) {
   useEffect(() => {
     const log = chatLogRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [messages]);
+  }, [messages, attachments, attachmentBusy]);
+
+  const addFiles = async (files: FileList | File[]) => {
+    setAttachmentError("");
+    const slots = MAX_ATTACHMENTS - attachments.length;
+    if (slots <= 0) {
+      setAttachmentError(`You can attach up to ${MAX_ATTACHMENTS} files at once.`);
+      return;
+    }
+    const selected = Array.from(files);
+    if (selected.length > slots) {
+      setAttachmentError(`Only the first ${slots} file(s) were added; the limit is ${MAX_ATTACHMENTS}.`);
+    }
+    for (const file of selected.slice(0, slots)) {
+      if (file.size > MAX_FILE_BYTES) {
+        setAttachmentError(`${file.name} is too large. The limit is 10 MB.`);
+        continue;
+      }
+      setAttachmentBusy(true);
+      try {
+        const data = await readAsBase64(file);
+        const analyzed = await api.analyzeAttachment(
+          file.name,
+          file.type || guessMime(file.name),
+          data,
+        );
+        setAttachments((current) => [...current, analyzed]);
+      } catch (reason) {
+        setAttachmentError(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        setAttachmentBusy(false);
+      }
+    }
+  };
+
+  const onDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    if (event.dataTransfer.files.length > 0) {
+      void addFiles(event.dataTransfer.files);
+    }
+  };
 
   const send = async () => {
     const text = input.trim();
-    if (!text || busy) return;
-    const history = messages.filter((message) => message.role === "user" || message.role === "assistant");
-    setMessages((current) => [...current, { role: "user", content: text }]);
+    if ((!text && attachments.length === 0) || busy || attachmentBusy) return;
+    const history = messages.filter(
+      (message) => message.role === "user" || message.role === "assistant",
+    );
+    const attached = attachments.map((item) => item.name).join(", ");
+    const visible = attached ? `${text || "Analyze this file"}\n[Attached: ${attached}]` : text;
+    setMessages((current) => [...current, { role: "user", content: visible }]);
     setInput("");
     setBusy(true);
     setError("");
     try {
-      const response = await api.chat(text, history, model || undefined);
+      const response = await api.chat(text || "Analyze the attached file.", history, model || undefined, attachments);
       setMessages((current) => [...current, response.message]);
+      setAttachments([]);
       if (response.action_required) onActionsChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -62,11 +158,26 @@ export function ChatPanel({ onActionsChanged }: Props) {
   };
 
   return (
-    <section className="panel chat-panel">
+    <section
+      className={`panel chat-panel${dragging ? " is-dragging" : ""}`}
+      onDragEnter={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragOver={(event) => event.preventDefault()}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={onDrop}
+    >
       <header className="panel-head">
         <div>
           <h2>Agent</h2>
-          <p>{busy ? "Working through tools and the local model…" : "Local model with approval-gated tools"}</p>
+          <p>
+            {busy
+              ? "Working through tools and the local model…"
+              : "Local model with approval-gated tools"}
+          </p>
         </div>
         <select
           aria-label="Model"
@@ -111,12 +222,62 @@ export function ChatPanel({ onActionsChanged }: Props) {
         )}
       </div>
 
+      {attachments.length > 0 && (
+        <div className="attachment-list" aria-label="Attached files">
+          {attachments.map((item, index) => (
+            <span key={`${item.name}-${index}`} className="attachment-chip">
+              <span className="attachment-kind">{item.kind}</span>
+              {item.name}
+              <small>
+                {formatBytes(item.size)} · {item.chars.toLocaleString()} chars
+                {item.truncated ? " · truncated" : ""}
+              </small>
+              <button
+                type="button"
+                aria-label={`Remove ${item.name}`}
+                onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {attachmentBusy && (
+        <p className="attachment-status" role="status">
+          <span className="button-spinner" aria-hidden="true" /> Reading and extracting file…
+        </p>
+      )}
+      {attachmentError && <p className="error">{attachmentError}</p>}
       {error && <p className="error">{error}</p>}
+
       <div className="composer">
+        <input
+          ref={fileInputRef}
+          className="visually-hidden"
+          type="file"
+          multiple
+          aria-label="Attach files"
+          onChange={(event) => {
+            if (event.target.files) void addFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          className="button attach-button"
+          aria-label="Attach files"
+          title="Attach files (or drag them into the chat)"
+          disabled={busy || attachmentBusy}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          📎
+        </button>
         <input
           aria-label="Message"
           value={input}
-          placeholder="Ask JARVIS…"
+          placeholder="Ask JARVIS… (drop files here)"
+          disabled={attachmentBusy}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -125,7 +286,12 @@ export function ChatPanel({ onActionsChanged }: Props) {
             }
           }}
         />
-        <button type="button" className="button primary" disabled={busy} onClick={() => void send()}>
+        <button
+          type="button"
+          className="button primary"
+          disabled={busy || attachmentBusy || (!input.trim() && attachments.length === 0)}
+          onClick={() => void send()}
+        >
           {busy && <span className="button-spinner" aria-hidden="true" />}
           {busy ? "Thinking…" : "Send"}
         </button>

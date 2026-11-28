@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ActionResult,
+  AttachmentContext,
   ChatMessage,
   ChatResponse,
   ModelsResponse,
@@ -27,8 +28,22 @@ async function call<T>(command: string, args: Record<string, unknown> = {}): Pro
 }
 
 export const api = {
-  chat(message: string, history: ChatMessage[], model?: string): Promise<ChatResponse> {
-    return call("chat", { message, history, model: model ?? null, provider: null });
+  chat(
+    message: string,
+    history: ChatMessage[],
+    model?: string,
+    attachments: AttachmentContext[] = [],
+  ): Promise<ChatResponse> {
+    return call("chat", {
+      message,
+      history,
+      model: model ?? null,
+      provider: null,
+      attachments,
+    });
+  },
+  analyzeAttachment(name: string, mime: string, dataBase64: string): Promise<AttachmentContext> {
+    return call("analyze_attachment", { name, mime, data_base64: dataBase64 });
   },
   listModels(): Promise<ModelsResponse> {
     return call("list_models");

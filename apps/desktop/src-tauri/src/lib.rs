@@ -2,12 +2,14 @@ mod agent;
 mod bridge;
 mod commands;
 mod error;
+mod file_analysis;
 mod models;
 mod news;
 mod providers;
 mod scheduler;
 mod schedule;
 mod scrape;
+mod sound;
 mod store;
 mod system_info;
 mod tools;
@@ -120,6 +122,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             commands::chat,
+            commands::analyze_attachment,
             commands::list_models,
             commands::list_tasks,
             commands::create_task,

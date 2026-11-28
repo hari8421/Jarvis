@@ -115,6 +115,52 @@ impl Recurrence {
         }
     }
 
+    /// Parse one-off relative timing such as "in 5 minutes", "after 10m", or
+    /// "1 hour 30 minutes from now". Returns `None` for recurring phrases or
+    /// text that is not a relative delay.
+    pub fn parse_delay_seconds(value: &str) -> Result<Option<i64>, String> {
+        let text = value.trim().to_lowercase();
+        let prefixed = text
+            .strip_prefix("in ")
+            .or_else(|| text.strip_prefix("after "));
+        let base = prefixed.unwrap_or(&text);
+        let body = base.strip_suffix(" from now").unwrap_or(base);
+        if prefixed.is_none() && body == text {
+            return Ok(None);
+        }
+        let body = body.trim();
+        if body.is_empty() {
+            return Ok(None);
+        }
+        if matches!(body, "half an hour" | "half hour") {
+            return Ok(Some(1800));
+        }
+
+        let count_pattern = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|other|a|an)";
+        let unit_pattern = r"(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)";
+        let delay = Regex::new(&format!(r"{count_pattern}\s*{unit_pattern}\b"))
+            .expect("valid delay regex");
+        let mut total = 0_i64;
+        let mut matched = false;
+        for captures in delay.captures_iter(body) {
+            matched = true;
+            let amount = i64::from(parse_count(&captures[1])?);
+            let seconds = match &captures[2] {
+                value if value.starts_with('h') => 3600,
+                value if value.starts_with('m') => 60,
+                _ => 1,
+            };
+            total += amount * seconds;
+        }
+        if !matched {
+            return Ok(None);
+        }
+        if total <= 0 {
+            return Err("Delay must be at least one second.".to_string());
+        }
+        Ok(Some(total))
+    }
+
     /// Next occurrence strictly after `from`, using calendar arithmetic for months/years.
     pub fn next_after(&self, from: i64) -> i64 {
         let base = DateTime::<Utc>::from_timestamp(from, 0).unwrap_or_else(Utc::now);
@@ -254,6 +300,28 @@ mod tests {
         assert!(Recurrence::parse("").unwrap().is_none());
         assert!(Recurrence::parse("once").unwrap().is_none());
         assert!(Recurrence::parse("whenever").is_err());
+    }
+
+    #[test]
+    fn parses_relative_delays() {
+        let cases = [
+            ("in 5 minutes", 300),
+            ("in 10m", 600),
+            ("after 2 hours", 7200),
+            ("1 hour 30 minutes from now", 5400),
+            ("in half an hour", 1800),
+            ("in a minute", 60),
+            ("in 90s", 90),
+        ];
+        for (phrase, seconds) in cases {
+            assert_eq!(
+                Recurrence::parse_delay_seconds(phrase).unwrap(),
+                Some(seconds),
+                "{phrase}"
+            );
+        }
+        assert_eq!(Recurrence::parse_delay_seconds("every 5 minutes").unwrap(), None);
+        assert_eq!(Recurrence::parse_delay_seconds("tomorrow").unwrap(), None);
     }
 
     #[test]

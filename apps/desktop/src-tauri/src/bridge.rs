@@ -142,6 +142,7 @@ async fn chat(
             history,
             model: body.model,
             provider: body.provider.map(|provider| provider.as_str().to_string()),
+            attachments: body.attachments,
         },
     )
     .await?;

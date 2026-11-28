@@ -9,6 +9,7 @@ const DEFAULTS: Required<Settings> = {
   model: "",
   pulse_seconds: 60,
   notifications: true,
+  sound_enabled: true,
   autostart: true,
   bridge_port: 17890,
   bridge_expose_lan: false,
@@ -146,6 +147,14 @@ export function SettingsPanel() {
                 onChange={(event) => patch("notifications", event.target.checked)}
               />
               Notifications
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={settings.sound_enabled}
+                onChange={(event) => patch("sound_enabled", event.target.checked)}
+              />
+              Notification sound
             </label>
             <label className="toggle">
               <input
