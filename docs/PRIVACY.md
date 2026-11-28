@@ -13,13 +13,15 @@
 | --- | --- | --- |
 | Ollama | `127.0.0.1:11434` | Local only |
 | LM Studio | `127.0.0.1:1234` | Local only |
-| Jarvis bridge | `127.0.0.1:17890` | Local only by default; LAN opt-in |
+| Jarvis bridge | `127.0.0.1:17890` | Local only by default; LAN opt-in with bearer pairing token |
 | Hacker News API | outbound HTTPS | Public, no user data sent |
-| Scraped URL | outbound HTTP(S) | Only URLs you ask for |
+| Scraped URL | outbound HTTP(S) | Public hosts only; loopback/private/link-local/metadata addresses are blocked |
 
-## Phase 1 limitation
+## Bridge authentication
 
-The bridge has **no authentication**. Keep `bridge_expose_lan = false` unless your network is trusted. Phase 2 adds a pairing token and per-device approval.
+The bridge accepts browser requests only from the Tauri/desktop dev origins. LAN clients must send `Authorization: Bearer <pairing token>`; the token is generated locally and cannot be replaced through the settings API. Exposure and port changes require a desktop restart, and a running LAN listener keeps requiring the token even if the setting is later switched off.
+
+Scheduled agent runs are read-only: they cannot create, complete, or delete tasks/reminders, change settings, or open URLs. Results are stored locally in the task record.
 
 ## Permissions requested
 

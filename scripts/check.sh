@@ -45,7 +45,29 @@ else
 fi
 
 if [ -x "$ANDROID_DIR/gradlew" ]; then
-  run_step 'Android: ./gradlew test' "$ANDROID_DIR" ./gradlew test
+  # Android Gradle Plugin 8.7 supports JDK 17/21. Local machines may default to
+  # a newer JDK, so prefer an installed compatible JDK when one is available.
+  if [ -z "${JAVA_HOME:-}" ]; then
+    for candidate in \
+      /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+      /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home; do
+      if [ -x "$candidate/bin/java" ]; then
+        export JAVA_HOME="$candidate"
+        break
+      fi
+    done
+    if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1; then
+      detected_java="$(/usr/libexec/java_home -v 21 2>/dev/null || /usr/libexec/java_home -v 17 2>/dev/null || true)"
+      if [ -n "$detected_java" ]; then
+        export JAVA_HOME="$detected_java"
+      fi
+    fi
+  fi
+  if [ -z "${ANDROID_HOME:-}" ] && [ -d "$HOME/Library/Android/sdk" ]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+  fi
+  # A clean build avoids stale Android resource intermediates on macOS.
+  run_step 'Android: ./gradlew clean test --no-build-cache' "$ANDROID_DIR" ./gradlew clean test --no-build-cache
 else
   if [ -f "$ANDROID_DIR/gradlew" ]; then
     skip_step 'Android tests' 'gradlew is not executable (run: chmod +x apps/android/gradlew)'

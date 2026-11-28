@@ -52,6 +52,7 @@ class JarvisRepository(
         notes: String? = null,
         dueAt: String? = null,
         recurrence: String? = null,
+        execute: Boolean? = null,
     ): Task {
         val created = api.createTask(
             CreateTaskRequest(
@@ -59,6 +60,7 @@ class JarvisRepository(
                 notes = notes?.takeIf { it.isNotBlank() },
                 dueAt = dueAt?.takeIf { it.isNotBlank() },
                 recurrence = recurrence?.takeIf { it.isNotBlank() },
+                execute = execute,
             ),
         )
         database.taskDao().upsertAll(listOf(created.toEntity()))

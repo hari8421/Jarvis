@@ -1,14 +1,15 @@
 use std::sync::{Arc, Mutex};
 
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::extract::{Path, Request, State};
+use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 use tauri::Emitter;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::error::AppError;
 use crate::models::api::{
@@ -25,6 +26,10 @@ use crate::{agent, commands, news, scrape, Service};
 pub struct BridgeState {
     pub service: Arc<Service>,
     pub scheduler: Arc<Mutex<SchedulerState>>,
+    /// Whether the listener was started on all interfaces. This is captured at
+    /// startup so turning the setting off cannot leave a running LAN listener
+    /// unauthenticated.
+    pub lan_exposed: bool,
 }
 
 struct ApiError(AppError);
@@ -51,6 +56,8 @@ struct CreateTaskBody {
     due_at: Option<String>,
     #[serde(default)]
     recurrence: Option<String>,
+    #[serde(default)]
+    execute: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,11 +95,31 @@ pub async fn start(service: Arc<Service>, scheduler: Arc<Mutex<SchedulerState>>)
     let addr = format!("{bind_ip}:{}", settings.bridge_port);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
 
+    // Do not allow arbitrary websites to read or mutate the local bridge. The
+    // desktop UI uses Tauri IPC; Android and CLI clients send no Origin header.
+    let allowed_origins = [
+        HeaderValue::from_static("tauri://localhost"),
+        HeaderValue::from_static("http://tauri.localhost"),
+        HeaderValue::from_static("https://tauri.localhost"),
+        HeaderValue::from_static("http://localhost:1420"),
+        HeaderValue::from_static("http://127.0.0.1:1420"),
+    ];
     let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
+        .allow_origin(AllowOrigin::list(allowed_origins))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
 
+    let state = BridgeState {
+        service,
+        scheduler,
+        lan_exposed: settings.bridge_expose_lan,
+    };
     let router = Router::new()
         .route("/health", get(health))
         .route("/api/models", get(models))
@@ -112,11 +139,74 @@ pub async fn start(service: Arc<Service>, scheduler: Arc<Mutex<SchedulerState>>)
         .route("/api/actions/:id/deny", post(deny_action))
         .route("/api/settings", get(get_settings).put(update_settings))
         .route("/api/system-info", get(system_info_route))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            require_bridge_token,
+        ))
         .layer(cors)
-        .with_state(BridgeState { service, scheduler });
+        .with_state(state);
 
     axum::serve(listener, router).await?;
     Ok(())
+}
+
+/// LAN exposure is opt-in, but it must never be unauthenticated. Local-only
+/// requests keep working without a token so the desktop and emulator flow stay
+/// simple; when the bridge binds to 0.0.0.0, every API request needs the token
+/// shown in Settings.
+async fn require_bridge_token(
+    State(state): State<BridgeState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if request.uri().path() == "/health" || request.method() == Method::OPTIONS {
+        return next.run(request).await;
+    }
+    let settings = match state.service.settings() {
+        Ok(settings) => settings,
+        Err(error) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": error.to_string() })),
+            )
+                .into_response();
+        }
+    };
+    if !state.lan_exposed {
+        return next.run(request).await;
+    }
+    let expected = settings.bridge_token.trim();
+    let provided = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or("")
+        .trim();
+    if expected.is_empty() || !tokens_match(expected, provided) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "a valid bridge pairing token is required" })),
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
+fn tokens_match(expected: &str, provided: &str) -> bool {
+    if expected.is_empty() {
+        return false;
+    }
+    let expected = expected.as_bytes();
+    let provided = provided.as_bytes();
+    if expected.len() != provided.len() {
+        return false;
+    }
+    let mut difference = 0_u8;
+    for (left, right) in expected.iter().zip(provided) {
+        difference |= left ^ right;
+    }
+    difference == 0
 }
 
 async fn health() -> Json<api::Health> {
@@ -181,11 +271,15 @@ async fn create_task(
     Json(body): Json<CreateTaskBody>,
 ) -> Result<(StatusCode, Json<ApiTask>), ApiError> {
     let due_at = body.due_at.and_then(|value| api::parse_iso(&value));
+    let execute = body
+        .execute
+        .unwrap_or_else(|| crate::models::looks_like_agent_prompt(&body.title));
     let task = state.service.store().create_task(
         body.title,
         body.notes,
         due_at,
         body.recurrence.as_deref(),
+        execute,
     )?;
     Ok((StatusCode::CREATED, Json(ApiTask::from(&task))))
 }
@@ -363,4 +457,17 @@ async fn update_settings(
 async fn system_info_route() -> Result<Json<ApiSystemInfo>, ApiError> {
     let info = system_info::get_system_info()?;
     Ok(Json(ApiSystemInfo::from(&info)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tokens_match;
+
+    #[test]
+    fn compares_bridge_tokens_without_early_exit() {
+        assert!(tokens_match("abc123", "abc123"));
+        assert!(!tokens_match("abc123", "abc124"));
+        assert!(!tokens_match("abc123", "abc"));
+        assert!(!tokens_match("", ""));
+    }
 }

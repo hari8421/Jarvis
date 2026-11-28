@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { useTauriEvent } from "../hooks/useTauriEvent";
 import { api } from "../lib/api";
-import { formatDue, formatRelative } from "../lib/format";
-import type { Task } from "../types";
+import { formatDue, formatRelative, looksLikeAgentPrompt } from "../lib/format";
+import type { Task, TaskRun } from "../types";
 import { ScheduleFields } from "./ScheduleFields";
 
 export function TasksPanel() {
@@ -13,6 +14,14 @@ export function TasksPanel() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [executeOverride, setExecuteOverride] = useState<boolean | null>(null);
+  const [runningIds, setRunningIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const refresh = () => {
     api
@@ -22,6 +31,15 @@ export function TasksPanel() {
   };
 
   useEffect(refresh, []);
+  useTauriEvent<Task>("jarvis-task-due", refresh);
+  useTauriEvent<Task>("jarvis-task-running", (task) => {
+    setRunningIds((current) => [...new Set([...current, task.id])]);
+    refresh();
+  });
+  useTauriEvent<TaskRun>("jarvis-task-result", (run) => {
+    setRunningIds((current) => current.filter((id) => id !== run.task_id));
+    refresh();
+  });
 
   const add = async () => {
     const cleanTitle = title.trim();
@@ -43,12 +61,18 @@ export function TasksPanel() {
         undefined,
         dueAt,
         recurrence.trim() || undefined,
+        executeOverride ?? looksLikeAgentPrompt(cleanTitle),
       );
       setTasks((current) => [created, ...current.filter((task) => task.id !== created.id)]);
       setTitle("");
       setDue("");
       setRecurrence("");
-      setNotice(`Added “${cleanTitle}”.`);
+      setExecuteOverride(null);
+      setNotice(
+        created.execute
+          ? `Added “${cleanTitle}”. JARVIS will answer it on schedule.`
+          : `Added “${cleanTitle}”.`,
+      );
       void refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -123,17 +147,45 @@ export function TasksPanel() {
         onRecurrenceChange={setRecurrence}
         onSubmit={() => void add()}
       />
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={executeOverride ?? looksLikeAgentPrompt(title)}
+          disabled={saving}
+          onChange={(event) => setExecuteOverride(event.target.checked)}
+        />
+        JARVIS answers this on schedule
+      </label>
+      <p className="hint">
+        Agent tasks use read-only tools and post their answer to chat; checklist tasks only notify.
+      </p>
       <ul className="list">
         {tasks.length === 0 && <li className="empty">No tasks yet.</li>}
         {tasks.map((task) => (
           <li key={task.id} className={task.completed ? "task done" : "task"}>
-            <div>
-              <strong>{task.title}</strong>
+            <div className="task-copy">
+              <strong>
+                {task.title}
+                {task.execute && <span className="chip chip-quiet task-kind">Agent</span>}
+              </strong>
               <small>
                 {formatRelative(task.created_at)}
                 {task.due_at ? ` · ${formatDue(task.due_at)}` : ""}
                 {task.recurrence ? ` · ${task.recurrence}` : ""}
+                {task.execute && task.last_run_at ? ` · ran ${formatRelative(task.last_run_at)}` : ""}
               </small>
+              {task.execute && runningIds.includes(task.id) && (
+                <small className="task-running">JARVIS is working on the answer…</small>
+              )}
+              {task.execute && task.last_error && (
+                <small className="error-text">Last run failed: {task.last_error}</small>
+              )}
+              {task.execute && task.last_output && (
+                <details className="task-output">
+                  <summary>Last answer</summary>
+                  <pre>{task.last_output}</pre>
+                </details>
+              )}
             </div>
             <div className="task-actions">
               {!task.completed && (

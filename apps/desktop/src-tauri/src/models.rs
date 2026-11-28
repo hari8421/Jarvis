@@ -6,6 +6,70 @@ pub fn now_secs() -> i64 {
     Utc::now().timestamp()
 }
 
+pub const MAX_TASK_OUTPUT_CHARS: usize = 12_000;
+
+/// Keep scheduled agent output bounded before it reaches SQLite, the UI, and
+/// notification bodies.
+pub fn truncate_chars(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        return value.to_string();
+    }
+    let mut output: String = value.chars().take(max_chars).collect();
+    output.push_str("\n\n[truncated]");
+    output
+}
+
+/// Decide whether a task title is a request for JARVIS to produce an answer
+/// rather than a plain checklist item. This is used for new tasks and for a
+/// one-time migration of tasks created before agent tasks existed.
+pub fn looks_like_agent_prompt(title: &str) -> bool {
+    let normalized = title
+        .trim()
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if normalized.is_empty() {
+        return false;
+    }
+    if normalized.contains('?') {
+        return true;
+    }
+    const PREFIXES: [&str; 30] = [
+        "can you",
+        "could you",
+        "would you",
+        "will you",
+        "please ",
+        "what ",
+        "how ",
+        "why ",
+        "when ",
+        "where ",
+        "who ",
+        "which ",
+        "find ",
+        "get me",
+        "give me",
+        "tell me",
+        "show me",
+        "research ",
+        "summari",
+        "compare ",
+        "explain ",
+        "recommend",
+        "suggest ",
+        "look up",
+        "search for",
+        "fetch ",
+        "track ",
+        "monitor ",
+        "analy",
+        "calculate",
+    ];
+    PREFIXES.iter().any(|prefix| normalized.starts_with(prefix))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderKind {
@@ -46,6 +110,10 @@ pub struct Settings {
     pub autostart: bool,
     pub bridge_port: u16,
     pub bridge_expose_lan: bool,
+    /// Required for LAN clients when `bridge_expose_lan` is enabled. It is
+    /// generated on first run and can be copied into the Android companion.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub bridge_token: String,
 }
 
 impl Default for Settings {
@@ -61,6 +129,7 @@ impl Default for Settings {
             autostart: true,
             bridge_port: 17890,
             bridge_expose_lan: false,
+            bridge_token: String::new(),
         }
     }
 }
@@ -77,6 +146,26 @@ pub struct Task {
     pub completed: bool,
     pub created_at: i64,
     pub updated_at: i64,
+    /// When true the scheduler runs this task through the read-only agent and
+    /// publishes the answer instead of only showing a notification.
+    #[serde(default)]
+    pub execute: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_output: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TaskRun {
+    pub task_id: String,
+    pub title: String,
+    pub output: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    pub ran_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -317,6 +406,14 @@ pub mod api {
         pub recurrence: Option<String>,
         pub completed: bool,
         pub created_at: String,
+        #[serde(default)]
+        pub execute: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub last_run_at: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub last_output: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub last_error: Option<String>,
     }
 
     impl From<&Task> for ApiTask {
@@ -329,6 +426,10 @@ pub mod api {
                 recurrence: task.recurrence.clone(),
                 completed: task.completed,
                 created_at: iso(task.created_at),
+                execute: task.execute,
+                last_run_at: task.last_run_at.map(api::iso),
+                last_output: task.last_output.clone(),
+                last_error: task.last_error.clone(),
             }
         }
     }
@@ -499,5 +600,28 @@ pub mod api {
                 memory_mb: info.memory_total_mb,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{looks_like_agent_prompt, truncate_chars};
+
+    #[test]
+    fn detects_tasks_that_should_run_the_agent() {
+        assert!(looks_like_agent_prompt(
+            "can you get me the best stocks to buy in India in every 2 mins"
+        ));
+        assert!(looks_like_agent_prompt("What is the weather in Mumbai?"));
+        assert!(looks_like_agent_prompt("Research the best laptops under 80k"));
+        assert!(!looks_like_agent_prompt("Buy milk"));
+        assert!(!looks_like_agent_prompt("Remind me to call the dentist"));
+    }
+
+    #[test]
+    fn truncates_task_output_with_a_marker() {
+        let output = truncate_chars("abcdef", 3);
+        assert!(output.starts_with("abc"));
+        assert!(output.contains("truncated"));
     }
 }

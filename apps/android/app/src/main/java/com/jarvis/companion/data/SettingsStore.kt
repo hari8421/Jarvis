@@ -20,6 +20,7 @@ import java.io.IOException
 
 data class AppSettings(
     val baseUrl: String = DEFAULT_BASE_URL,
+    val bridgeToken: String = "",
     val model: String = "",
     val pulseEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
@@ -48,6 +49,7 @@ class SettingsStore(
                 .map { prefs ->
                     AppSettings(
                         baseUrl = normalizeBaseUrl(prefs[KEY_BASE_URL] ?: AppSettings.DEFAULT_BASE_URL),
+                        bridgeToken = prefs[KEY_BRIDGE_TOKEN] ?: "",
                         model = prefs[KEY_MODEL] ?: "",
                         pulseEnabled = prefs[KEY_PULSE] ?: true,
                         notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: true,
@@ -59,6 +61,10 @@ class SettingsStore(
 
     suspend fun setBaseUrl(value: String) {
         dataStore.edit { it[KEY_BASE_URL] = normalizeBaseUrl(value) }
+    }
+
+    suspend fun setBridgeToken(value: String) {
+        dataStore.edit { it[KEY_BRIDGE_TOKEN] = value.trim() }
     }
 
     suspend fun setModel(value: String) {
@@ -79,6 +85,7 @@ class SettingsStore(
 
     private companion object {
         val KEY_BASE_URL = stringPreferencesKey("bridge_base_url")
+        val KEY_BRIDGE_TOKEN = stringPreferencesKey("bridge_token")
         val KEY_MODEL = stringPreferencesKey("selected_model")
         val KEY_PULSE = booleanPreferencesKey("pulse_enabled")
         val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")

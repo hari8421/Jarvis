@@ -18,7 +18,7 @@ The chosen autonomy policy is **read + suggest, confirm actions**. A local model
 
 ## Why a local HTTP bridge?
 
-The desktop app owns the model connections and database. A localhost bridge lets the Android companion use the same logic without duplicating Rust services or requiring a cloud relay. LAN exposure is opt-in and will be token-protected in Phase 2.
+The desktop app owns the model connections and database. A localhost bridge lets the Android companion use the same logic without duplicating Rust services or requiring a cloud relay. LAN exposure is opt-in and token-protected with a locally generated pairing secret.
 
 ## Why parse recurrence in Rust instead of trusting the model?
 

@@ -6,7 +6,9 @@ info:
   license:
     name: Personal Use
     identifier: LicenseRef-Personal
-security: []
+security:
+  - {}
+  - BridgeToken: []
 servers:
   - url: http://127.0.0.1:17890
     description: Local desktop bridge
@@ -375,6 +377,11 @@ paths:
                 $ref: '#/components/schemas/SystemInfo'
 
 components:
+  securitySchemes:
+    BridgeToken:
+      type: http
+      scheme: bearer
+      description: Required for every /api request when the bridge is exposed on the LAN. Not needed for local-only binding.
   responses:
     BadRequest:
       description: Invalid request
@@ -559,6 +566,18 @@ components:
         created_at:
           type: string
           format: date-time
+        execute:
+          type: boolean
+          description: True when the scheduler runs the task through the read-only agent instead of only notifying.
+        last_run_at:
+          type: string
+          format: date-time
+        last_output:
+          type: string
+          description: Bounded text from the most recent scheduled agent run.
+        last_error:
+          type: string
+          description: Bounded error from the most recent failed agent run.
 
     CreateTaskRequest:
       type: object
@@ -574,6 +593,9 @@ components:
         recurrence:
           type: string
           description: Natural repeat phrase; the first occurrence is derived from due_at or now
+        execute:
+          type: boolean
+          description: Run this task through the read-only agent when due. When omitted, request-like titles are detected automatically.
 
     Reminder:
       type: object
@@ -723,6 +745,11 @@ components:
           type: integer
         bridge_expose_lan:
           type: boolean
+          description: Opt-in binding on all interfaces. Requires a restart and bearer-token authentication.
+        bridge_token:
+          type: string
+          readOnly: true
+          description: 'Locally generated pairing secret. Read-only via the API; LAN clients send it as "Authorization: Bearer <token>".'
 
     SystemInfo:
       type: object

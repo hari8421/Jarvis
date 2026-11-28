@@ -103,6 +103,7 @@ The dock starts at the bottom center and greets you by time of day. Click it to 
 1. Open `apps/android` in Android Studio.
 2. Let Gradle sync, then run the `app` configuration on a device or emulator.
 3. In **Settings**, enter the desktop bridge address, e.g. `http://192.168.1.20:17890`.
+4. Enable **Expose bridge on LAN** in the desktop Settings and restart the desktop app. Copy the generated pairing token from desktop Settings into the Android **Bridge pairing token** field.
 
 Build from CLI once the Gradle wrapper is present:
 
@@ -113,7 +114,7 @@ cd apps/android
 
 ### Local bridge
 
-The desktop app serves a local HTTP bridge on `127.0.0.1:17890` by default. See [packages/contracts/openapi.yaml](packages/contracts/openapi.yaml) for every endpoint.
+The desktop app serves a local HTTP bridge on `127.0.0.1:17890` by default. Browser origins are restricted to the Tauri/desktop dev origins, and LAN exposure requires a locally generated pairing token. See [packages/contracts/openapi.yaml](packages/contracts/openapi.yaml) for every endpoint.
 
 Health check:
 
@@ -139,6 +140,15 @@ curl -X POST http://127.0.0.1:17890/api/walk \
 
 The most recent cue is available at `GET /api/walk/last`.
 
+When LAN exposure is enabled, send the pairing token with every `/api` request:
+
+```bash
+curl http://192.168.1.20:17890/api/tasks \
+  -H 'Authorization: Bearer <pairing token>'
+```
+
+Request-like tasks such as “can you get me the best stocks to buy in India every 5 minutes” run through the read-only agent when due. The answer is saved on the task, posted to chat, shown on the dock, and sent as a notification. Mutating tools are not available to scheduled runs.
+
 ---
 
 ## Configuration
@@ -156,11 +166,12 @@ Settings are stored locally in SQLite and editable in the dashboard:
 | `sound_enabled` | `true` | Play a short native chime when something is due |
 | `autostart` | `true` | Launch at login |
 | `bridge_port` | `17890` | Local/Android bridge port |
-| `bridge_expose_lan` | `false` | Bind `0.0.0.0` instead of `127.0.0.1` |
+| `bridge_expose_lan` | `false` | Bind `0.0.0.0` instead of `127.0.0.1` (restart required) |
+| `bridge_token` | generated | Pairing secret required for LAN clients; read-only in Settings |
 
 Environment overrides: `JARVIS_BRIDGE_PORT`, `JARVIS_PULSE_SECONDS`, `JARVIS_LOG_LEVEL`.
 
-> Keep `bridge_expose_lan` off unless you are on a trusted network. There is no authentication in Phase 1; Phase 2 adds a pairing token. See [PRIVACY](docs/PRIVACY.md).
+> Keep `bridge_expose_lan` off unless you are on a trusted network. LAN clients must authenticate with the generated pairing token, and changing exposure or the port requires a desktop restart. See [PRIVACY](docs/PRIVACY.md).
 
 ---
 
@@ -168,7 +179,7 @@ Environment overrides: `JARVIS_BRIDGE_PORT`, `JARVIS_PULSE_SECONDS`, `JARVIS_LOG
 
 - [x] Phase 0 — architecture, contracts, docs, avatar, CI skeleton
 - [x] Phase 1 — functional desktop MVP (dock, walking avatar, chat, tools, tasks, news, bridge)
-- [ ] Phase 2 — Android companion parity + authenticated pairing
+- [x] Phase 2 — Android companion parity + authenticated pairing (QR pairing pending)
 - [ ] Phase 3 — learning plans, richer scrapers, calendar, inbox triage, voice
 - [ ] Phase 4 — signed installers, auto-update, plugin marketplace
 
@@ -182,7 +193,7 @@ This is a personal-product repo, but clean contributions are welcome:
 
 1. Create a branch.
 2. Keep desktop changes in `apps/desktop`, Android changes in `apps/android`, shared contracts in `packages/contracts`.
-3. Run `npm run check` in `apps/desktop` and `./gradlew test` in `apps/android`.
+3. Run `npm run check` in `apps/desktop` and `./gradlew test` in `apps/android` with JDK 17 or 21. `./scripts/check.sh` runs the full suite and selects a compatible local JDK when available.
 4. Update docs when behavior changes.
 
 ---

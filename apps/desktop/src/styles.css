@@ -1302,6 +1302,50 @@ button {
   font-size: 11px;
 }
 
+.task-copy {
+  flex: 1 1 auto;
+}
+
+.task-kind {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  font-size: 10px;
+  text-decoration: none;
+}
+
+.task-running {
+  display: block;
+  margin-top: 4px;
+  color: var(--cyan);
+}
+
+.task-output {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.task-output summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.task-output pre {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 8px;
+  margin: 6px 0 0;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+}
+
 .news-list a {
   color: var(--text);
   text-decoration: none;

@@ -45,6 +45,16 @@ describe("Tauri command arguments", () => {
       recurrence: "every 5 minutes",
     });
 
+    await api.createTask("Research stocks", undefined, undefined, "every 5 minutes", true);
+
+    expect(invoke).toHaveBeenLastCalledWith("create_task", {
+      title: "Research stocks",
+      notes: null,
+      dueAt: null,
+      recurrence: "every 5 minutes",
+      execute: true,
+    });
+
     await api.createReminder("Hydrate", "2026-11-28T15:00", "hourly");
 
     expect(invoke).toHaveBeenLastCalledWith("create_reminder", {

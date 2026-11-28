@@ -65,6 +65,18 @@ export interface Task {
   recurrence?: string;
   completed: boolean;
   created_at: string;
+  execute: boolean;
+  last_run_at?: string;
+  last_output?: string;
+  last_error?: string;
+}
+
+export interface TaskRun {
+  task_id: string;
+  title: string;
+  output: string;
+  error?: string;
+  ran_at: number;
 }
 
 export interface CreateTaskRequest {
@@ -72,6 +84,7 @@ export interface CreateTaskRequest {
   notes?: string;
   due_at?: string;
   recurrence?: string;
+  execute?: boolean;
 }
 
 export interface Reminder {
@@ -151,6 +164,7 @@ export interface Settings {
   autostart?: boolean;
   bridge_port?: number;
   bridge_expose_lan?: boolean;
+  bridge_token?: string;
 }
 
 export interface SystemInfo {

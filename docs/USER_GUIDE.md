@@ -95,6 +95,12 @@ Unrecognized repeat text shows an inline hint before you submit, and the schedul
 
 An optional due time sets the first occurrence; without one, the first occurrence is one interval from now. If the app is closed when an occurrence passes, the schedule jumps to the next future occurrence instead of replaying every missed one.
 
+For requests that need an answer each time, tell JARVIS:
+
+> Can you get me the best stocks to buy in India every 5 minutes?
+
+Request-like titles are saved as **agent tasks**. When they come due, JARVIS uses read-only tools (web search, page fetch, weather, news, and local lists) to produce the answer, saves it under the task, appends it to chat, walks the dock, and sends a notification. Agent tasks never create, change, delete, or open anything in the background. In **Tasks**, the “JARVIS answers this on schedule” checkbox lets you override the automatic detection; a plain checklist task only notifies.
+
 Every task and reminder has a **Delete** button, including completed tasks and delivered reminders. Deleting a task also removes reminders attached to it. You can ask the agent to delete by name as well; it will list matching items, propose the delete, and wait for your approval. **Clear** in the Agent header resets the visible conversation and pending attachments without changing pending approvals.
 
 ## Attachments and file analysis
@@ -127,8 +133,9 @@ Jarvis probes Ollama (`:11434`) and LM Studio (`:1234`). For LM Studio it reads 
 ## Android companion
 
 1. Start the desktop app.
-2. In dashboard **Settings**, enable **Bridge → Expose on LAN**.
-3. In Android **Settings**, set the bridge URL, e.g. `http://192.168.1.20:17890`.
-4. Tap **Test connection**. You should see `ok`.
+2. In dashboard **Settings**, enable **Bridge → Expose on LAN** and restart the desktop app.
+3. Copy the generated **Bridge pairing token** from desktop Settings.
+4. In Android **Settings**, set the bridge URL, e.g. `http://192.168.1.20:17890`, paste the token, and tap **Save token**.
+5. Tap **Test connection**. You should see `Connected`.
 
-> Keep JARVIS on a trusted Wi-Fi network until pairing-token auth lands in Phase 2.
+> Keep JARVIS on a trusted Wi-Fi network. LAN clients without the pairing token cannot use the bridge API.

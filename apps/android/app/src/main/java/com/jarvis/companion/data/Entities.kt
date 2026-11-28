@@ -21,6 +21,10 @@ data class TaskEntity(
     val recurrence: String? = null,
     val completed: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: String,
+    val execute: Boolean = false,
+    @ColumnInfo(name = "last_run_at") val lastRunAt: String? = null,
+    @ColumnInfo(name = "last_output") val lastOutput: String? = null,
+    @ColumnInfo(name = "last_error") val lastError: String? = null,
 )
 
 @Entity(tableName = "reminders")
@@ -77,6 +81,10 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     recurrence = recurrence,
     completed = completed,
     createdAt = createdAt,
+    execute = execute,
+    lastRunAt = lastRunAt,
+    lastOutput = lastOutput,
+    lastError = lastError,
 )
 
 fun TaskEntity.toDto(): Task = Task(
@@ -87,6 +95,10 @@ fun TaskEntity.toDto(): Task = Task(
     recurrence = recurrence,
     completed = completed,
     createdAt = createdAt,
+    execute = execute,
+    lastRunAt = lastRunAt,
+    lastOutput = lastOutput,
+    lastError = lastError,
 )
 
 fun Reminder.toEntity(): ReminderEntity = ReminderEntity(

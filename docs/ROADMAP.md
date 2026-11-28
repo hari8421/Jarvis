@@ -26,7 +26,7 @@
 
 Verified locally: `npm run check`, `npm test`, `npm run build`, `cargo test`, and a full Android `test assembleDebug` build.
 
-## Phase 2 — Android companion hardening (current)
+## Phase 2 — Android companion hardening (QR pairing pending)
 
 - Compose screens: chat, tasks, news, settings
 - Ktor bridge client from OpenAPI contract

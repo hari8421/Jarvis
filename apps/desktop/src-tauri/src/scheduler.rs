@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -7,8 +7,8 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::error::AppError;
-use crate::models::{now_secs, PulseEvent, WalkEvent};
-use crate::{news, sound, system_info, Service};
+use crate::models::{now_secs, truncate_chars, PulseEvent, Task, TaskRun, WalkEvent};
+use crate::{agent, news, sound, system_info, Service};
 
 const MODULES: [&str; 4] = ["task", "learning", "news", "system"];
 const LEARNING_PROMPTS: [&str; 6] = [
@@ -31,6 +31,9 @@ pub struct SchedulerState {
     /// they were announced. Old keys are pruned so minute schedules cannot
     /// grow this set without limit.
     pub announced_tasks: HashMap<String, i64>,
+    /// Agent tasks currently being answered. Prevents a fast repeat interval
+    /// from starting overlapping model runs for the same task.
+    pub running_tasks: HashSet<String>,
     /// Most recent walking cue, exposed on the bridge for diagnostics and companions.
     pub last_walk: Option<WalkEvent>,
 }
@@ -42,6 +45,7 @@ impl Default for SchedulerState {
             paused: false,
             module_index: 0,
             announced_tasks: HashMap::new(),
+            running_tasks: HashSet::new(),
             last_walk: None,
         }
     }
@@ -113,7 +117,7 @@ fn publish(app: &AppHandle, state: &Arc<Mutex<SchedulerState>>, pulse: PulseEven
 
 /// Check reminders and scheduled tasks independently of the pulse interval so
 /// JARVIS walks across the dock at the time the user set, not up to 60s later.
-fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<SchedulerState>>) {
+fn scan_due_events(app: &AppHandle, service: &Arc<Service>, state: &Arc<Mutex<SchedulerState>>) {
     let settings = service.settings().ok();
     let notifications = settings.as_ref().map(|s| s.notifications).unwrap_or(true);
     let sound_enabled = settings.as_ref().map(|s| s.sound_enabled).unwrap_or(true);
@@ -169,11 +173,48 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
             }
         }
 
+        // Consume the occurrence before starting or skipping a run. If a
+        // previous model call is still in flight, leaving due_at unchanged
+        // would keep regenerating the same announcement key and freeze the
+        // task until the in-memory key expires.
         if let Some(due) = task.due_at {
-            if let Err(error) = service.store().advance_recurring_task(&task.id, due) {
-                eprintln!("[jarvis] could not advance recurring task: {error}");
+            if let Err(error) = service.store().advance_task_after_due(&task.id, due) {
+                eprintln!("[jarvis] could not advance task: {error}");
                 continue;
             }
+        }
+
+        if task.execute && !claim_agent_task(state, &task.id) {
+            // The previous model run is still working. The occurrence above
+            // was already consumed, so just suppress this duplicate.
+            if let Ok(mut guard) = state.lock() {
+                guard.announced_tasks.insert(announcement_key, now);
+            }
+            continue;
+        }
+
+        if let Ok(mut guard) = state.lock() {
+            guard.announced_tasks.insert(announcement_key, now);
+        }
+
+        if task.execute {
+            let task_for_run = task.clone();
+            let run_app = app.clone();
+            let run_service = service.clone();
+            let run_state = state.clone();
+            let _ = app.emit("jarvis-task-running", &task);
+            emit_walk(
+                app,
+                state,
+                "task",
+                task.title.clone(),
+                "Scheduled task started — JARVIS is working on the answer.".to_string(),
+                task.due_at,
+            );
+            tauri::async_runtime::spawn(async move {
+                run_agent_task(run_app, run_service, run_state, task_for_run).await;
+            });
+            continue;
         }
 
         let repeat = task
@@ -199,13 +240,93 @@ fn scan_due_events(app: &AppHandle, service: &Service, state: &Arc<Mutex<Schedul
                 .body(&message)
                 .show();
         }
-        if let Ok(mut guard) = state.lock() {
-            guard.announced_tasks.insert(announcement_key, now);
-        }
         should_play_sound = true;
     }
 
     if should_play_sound && sound_enabled {
+        sound::play_notification();
+    }
+}
+
+fn claim_agent_task(state: &Arc<Mutex<SchedulerState>>, id: &str) -> bool {
+    state
+        .lock()
+        .map(|mut guard| guard.running_tasks.insert(id.to_string()))
+        .unwrap_or(false)
+}
+
+fn release_agent_task(state: &Arc<Mutex<SchedulerState>>, id: &str) {
+    if let Ok(mut guard) = state.lock() {
+        guard.running_tasks.remove(id);
+    }
+}
+
+async fn run_agent_task(
+    app: AppHandle,
+    service: Arc<Service>,
+    state: Arc<Mutex<SchedulerState>>,
+    task: Task,
+) {
+    let result = agent::run_scheduled(&service, &task.title).await;
+    let (output, error) = match result {
+        Ok(output) => (Some(output), None),
+        Err(error) => (None, Some(error.to_string())),
+    };
+    let stored = service
+        .store()
+        .record_task_run(&task.id, output.as_deref(), error.as_deref())
+        .ok()
+        .flatten();
+    release_agent_task(&state, &task.id);
+
+    let Some(stored) = stored else {
+        // The task was deleted while the model was running; do not announce a
+        // result for an item the user no longer has.
+        return;
+    };
+
+    let run = TaskRun {
+        task_id: stored.id.clone(),
+        title: stored.title.clone(),
+        output: stored.last_output.clone().unwrap_or_default(),
+        error: stored.last_error.clone(),
+        ran_at: stored.last_run_at.unwrap_or_else(now_secs),
+    };
+    let _ = app.emit("jarvis-task-result", &run);
+
+    let settings = service.settings().ok();
+    let notifications = settings.as_ref().map(|s| s.notifications).unwrap_or(true);
+    let sound_enabled = settings.as_ref().map(|s| s.sound_enabled).unwrap_or(true);
+    let preview = match &run.error {
+        Some(error) => format!("Task failed: {error}"),
+        None => format!("Answer ready: {}", truncate_chars(&run.output, 320)),
+    };
+    emit_walk(
+        &app,
+        &state,
+        "task",
+        stored.title.clone(),
+        preview.clone(),
+        stored.due_at,
+    );
+    if notifications {
+        let body = if run.error.is_some() {
+            truncate_chars(&preview, 240)
+        } else {
+            truncate_chars(&run.output.replace('\n', " "), 240)
+        };
+        let _ = app
+            .notification()
+            .builder()
+            .title(if run.error.is_some() {
+                "JARVIS Task Failed"
+            } else {
+                "JARVIS Task Result"
+            })
+            .body(body)
+            .show();
+    }
+    if sound_enabled {
         sound::play_notification();
     }
 }
@@ -362,5 +483,15 @@ mod tests {
     #[test]
     fn formats_due_timestamp() {
         assert_eq!(format_due(0), "Jan 01 00:00");
+    }
+
+    #[test]
+    fn prevents_overlapping_agent_runs_for_one_task() {
+        let state = Arc::new(Mutex::new(SchedulerState::default()));
+        assert!(claim_agent_task(&state, "task-1"));
+        assert!(!claim_agent_task(&state, "task-1"));
+        assert!(claim_agent_task(&state, "task-2"));
+        release_agent_task(&state, "task-1");
+        assert!(claim_agent_task(&state, "task-1"));
     }
 }

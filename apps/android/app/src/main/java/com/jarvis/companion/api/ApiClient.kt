@@ -12,6 +12,7 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -36,6 +37,7 @@ internal inline fun <reified B : Any> HttpRequestBuilder.setJsonBody(json: Json,
 class ApiClient(
     val json: Json = defaultJson,
     private val baseUrlProvider: () -> String,
+    private val tokenProvider: () -> String = { "" },
 ) {
     val httpClient: HttpClient = HttpClient(OkHttp) {
         engine {
@@ -51,6 +53,10 @@ class ApiClient(
         }
         defaultRequest {
             url(normalizeBaseUrl(baseUrlProvider()))
+            val token = tokenProvider().trim()
+            if (token.isNotEmpty()) {
+                headers.append(HttpHeaders.Authorization, "Bearer $token")
+            }
         }
     }
 

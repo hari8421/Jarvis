@@ -39,6 +39,10 @@ class SettingsViewModel(
         viewModelScope.launch { settingsStore.setBaseUrl(value) }
     }
 
+    fun setBridgeToken(value: String) {
+        viewModelScope.launch { settingsStore.setBridgeToken(value) }
+    }
+
     fun setModel(value: String) {
         viewModelScope.launch { settingsStore.setModel(value) }
     }
@@ -55,11 +59,13 @@ class SettingsViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isTesting = true, connectionStatus = null, error = null) }
             try {
-                val health = repository.health()
+                // /health is intentionally unauthenticated, so it cannot
+                // validate the pairing token. /api/models can.
+                val models = repository.models()
                 _uiState.update {
                     it.copy(
                         isTesting = false,
-                        connectionStatus = "Connected — bridge ${health.version} (${health.status})",
+                        connectionStatus = "Connected — bridge reachable (${models.provider})",
                         error = null,
                     )
                 }

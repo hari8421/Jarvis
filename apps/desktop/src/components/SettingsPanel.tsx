@@ -13,6 +13,7 @@ const DEFAULTS: Required<Settings> = {
   autostart: true,
   bridge_port: 17890,
   bridge_expose_lan: false,
+  bridge_token: "",
 };
 
 const EMPTY_MODELS: ModelsResponse = { provider: "none", models: [] };
@@ -172,6 +173,16 @@ export function SettingsPanel() {
               />
               Expose bridge on LAN
             </label>
+            {settings.bridge_expose_lan && (
+              <label className="wide">
+                Bridge pairing token
+                <input
+                  readOnly
+                  value={settings.bridge_token}
+                  title="Copy this token into the Android companion when LAN access is enabled"
+                />
+              </label>
+            )}
           </div>
           <div className="settings-footer">
             <button type="button" className="button primary" onClick={() => void save()}>
@@ -195,6 +206,9 @@ export function SettingsPanel() {
             Detected provider: {models.provider}
             {loaded ? ` · Loaded model: ${loaded.id}` : ""}
             {" · Reminders and due tasks make the avatar walk across the bottom dock."}
+            {" · Restart the desktop app after changing the bridge port or LAN exposure."}
+            {settings.bridge_expose_lan &&
+              " · LAN clients must send Authorization: Bearer <pairing token>."}
           </p>
           {system && (
             <p className="hint">

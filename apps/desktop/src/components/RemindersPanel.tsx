@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTauriEvent } from "../hooks/useTauriEvent";
 import { api } from "../lib/api";
 import type { Reminder } from "../types";
 import { ScheduleFields } from "./ScheduleFields";
@@ -13,6 +14,12 @@ export function RemindersPanel() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const refresh = () => {
     api
       .listReminders()
@@ -21,6 +28,7 @@ export function RemindersPanel() {
   };
 
   useEffect(refresh, []);
+  useTauriEvent<Reminder>("jarvis-reminder", refresh);
 
   const add = async () => {
     const cleanTitle = title.trim();

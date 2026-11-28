@@ -48,8 +48,8 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "add_task",
-            "Create a new task. Use recurrence for repeating schedules ('every hour', 'daily', 'monthly', 'yearly', 'every 15 minutes'). For one-off timing use due_at (Unix seconds), due_in_seconds, due_in_minutes, or when ('in 5 minutes' or an RFC 3339 timestamp). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. Requires user confirmation.",
-            json!({ "type": "object", "properties": { "title": { "type": "string" }, "notes": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "due_in_minutes": { "type": "integer" }, "when": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["title"] }),
+            "Create a new task. Set execute=true when the user wants JARVIS to actually perform, research, or answer the task when it is due; the result is posted to chat and the task list. Use execute=false for a plain checklist item. Use recurrence for repeating schedules ('every hour', 'daily', 'monthly', 'yearly', 'every 2 minutes'). For one-off timing use due_at (Unix seconds), due_in_seconds, due_in_minutes, or when ('in 5 minutes' or an RFC 3339 timestamp). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. Requires user confirmation.",
+            json!({ "type": "object", "properties": { "title": { "type": "string" }, "notes": { "type": "string" }, "execute": { "type": "boolean" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "due_in_minutes": { "type": "integer" }, "when": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["title"] }),
         ),
         spec(
             "complete_task",
@@ -68,7 +68,7 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "set_reminder",
-            "Create a reminder. Use recurrence for repeating schedules ('every hour', 'weekly', 'monthly', 'yearly', 'every 2 days', 'every minute'). For one-off timing use due_at, due_in_seconds, due_in_minutes, or when ('in 5 minutes'). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. Requires user confirmation.",
+            "Create a notification-only reminder. Use recurrence for repeating schedules ('every hour', 'weekly', 'monthly', 'yearly', 'every 2 days', 'every minute'). For one-off timing use due_at, due_in_seconds, due_in_minutes, or when ('in 5 minutes'). A phrase like 'in 5 minutes' is one-off and must not be put in recurrence. If the user wants JARVIS to produce an answer or research output when it fires, use add_task with execute=true instead. Requires user confirmation.",
             json!({ "type": "object", "properties": { "message": { "type": "string" }, "due_at": { "type": "integer" }, "due_in_seconds": { "type": "integer" }, "due_in_minutes": { "type": "integer" }, "when": { "type": "string" }, "task_id": { "type": "string" }, "recurrence": { "type": "string" } }, "required": ["message"] }),
         ),
         spec(
@@ -86,6 +86,21 @@ pub fn tool_specs() -> Vec<Value> {
 
 fn spec(name: &str, description: &str, parameters: Value) -> Value {
     json!({ "name": name, "description": description, "parameters": parameters })
+}
+
+/// Scheduled agent runs must never create, change, delete, or open anything.
+/// Filtering the specs is the first layer; `agent.rs` also rejects mutating
+/// calls that a model invents anyway.
+pub fn read_only_specs() -> Vec<Value> {
+    tool_specs()
+        .into_iter()
+        .filter(|spec| {
+            spec["name"]
+                .as_str()
+                .map(|name| !is_mutating(name))
+                .unwrap_or(false)
+        })
+        .collect()
 }
 
 /// Accept the documented `recurrence` string, with a couple of tolerant aliases
@@ -184,7 +199,19 @@ pub fn summary(name: &str, args: &Value) -> String {
         }
     };
     match name {
-        "add_task" => format!("Add task: {}{}", string("title"), schedule()),
+        "add_task" => {
+            let title = string("title");
+            let agent = args["execute"]
+                .as_bool()
+                .or_else(|| args["agent"].as_bool())
+                .unwrap_or_else(|| crate::models::looks_like_agent_prompt(&title));
+            format!(
+                "Add {}task: {}{}",
+                if agent { "agent " } else { "" },
+                title,
+                schedule()
+            )
+        }
         "complete_task" => format!("Complete task: {}", string("id")),
         "delete_task" => format!("Delete task: {}", string("id")),
         "list_reminders" => "List reminders".to_string(),
@@ -238,12 +265,17 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
                 .ok_or_else(|| AppError::InvalidInput("add_task requires a title".into()))?;
             let notes = args["notes"].as_str().map(str::to_string);
             let (due_at, recurrence) = schedule_args(args)?;
+            let execute = args["execute"]
+                .as_bool()
+                .or_else(|| args["agent"].as_bool())
+                .unwrap_or_else(|| crate::models::looks_like_agent_prompt(title));
             Ok(serde_json::to_string(
                 &service.store().create_task(
                     title.to_string(),
                     notes,
                     due_at,
                     recurrence.as_deref(),
+                    execute,
                 )?,
             )?)
         }
@@ -295,12 +327,27 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
             let url = args["url"]
                 .as_str()
                 .ok_or_else(|| AppError::InvalidInput("open_url requires a url".into()))?;
+            // Opening a file:// or custom-scheme URL from a model response is
+            // not safe. Only ordinary web links are allowed.
+            let parsed = reqwest::Url::parse(url.trim()).map_err(|error| {
+                AppError::InvalidInput(format!("open_url requires a valid URL: {error}"))
+            })?;
+            if !matches!(parsed.scheme(), "http" | "https") {
+                return Err(AppError::InvalidInput(
+                    "open_url only supports http:// and https:// URLs".into(),
+                ));
+            }
+            if parsed.host_str().is_none() || !parsed.username().is_empty() {
+                return Err(AppError::InvalidInput(
+                    "open_url requires a normal web URL without embedded credentials".into(),
+                ));
+            }
             service
                 .app
                 .opener()
-                .open_url(url.to_string(), None::<&str>)
+                .open_url(parsed.to_string(), None::<&str>)
                 .map_err(|error| AppError::Tool(error.to_string()))?;
-            Ok(format!("Opened {url}"))
+            Ok(format!("Opened {parsed}"))
         }
         other => Err(AppError::Tool(format!("unknown tool: {other}"))),
     }
@@ -347,6 +394,40 @@ mod tests {
             .expect("web_search spec");
         assert!(spec["parameters"]["properties"]["query"].is_object());
         assert!(!is_mutating("web_search"));
+    }
+
+    #[test]
+    fn read_only_specs_exclude_every_mutating_tool() {
+        let specs = read_only_specs();
+        assert!(specs.iter().any(|spec| spec["name"] == "web_search"));
+        for name in MUTATING_TOOLS {
+            assert!(
+                !specs.iter().any(|spec| spec["name"] == *name),
+                "{name} must not be exposed to a scheduled agent"
+            );
+        }
+    }
+
+    #[test]
+    fn add_task_spec_can_mark_agent_tasks() {
+        let spec = tool_specs()
+            .into_iter()
+            .find(|spec| spec["name"] == "add_task")
+            .expect("add_task spec");
+        assert_eq!(
+            spec["parameters"]["properties"]["execute"]["type"],
+            "boolean"
+        );
+        assert!(summary(
+            "add_task",
+            &json!({ "title": "can you research stocks", "execute": true })
+        )
+        .contains("agent task"));
+        assert!(summary(
+            "add_task",
+            &json!({ "title": "can you research stocks", "agent": true })
+        )
+        .contains("agent task"));
     }
 
     #[test]

@@ -58,13 +58,18 @@ export const api = {
     notes?: string,
     dueAt?: string,
     recurrence?: string,
+    execute?: boolean,
   ): Promise<Task> {
-    return call("create_task", {
+    const args: Record<string, unknown> = {
       title,
       notes: notes ?? null,
       dueAt: dueAt ?? null,
       recurrence: recurrence ?? null,
-    });
+    };
+    // Omitting execute lets Rust infer agent tasks from the title, which keeps
+    // chat-created tasks and older clients working.
+    if (execute !== undefined) args.execute = execute;
+    return call("create_task", args);
   },
   completeTask(id: string): Promise<Task> {
     return call("complete_task", { id });

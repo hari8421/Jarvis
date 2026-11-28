@@ -127,11 +127,13 @@ pub fn create_task(
     notes: Option<String>,
     due_at: Option<String>,
     recurrence: Option<String>,
+    execute: Option<bool>,
 ) -> CommandResult<ApiTask> {
     let due_at = due_at.and_then(|value| api::parse_iso(&value));
+    let execute = execute.unwrap_or_else(|| crate::models::looks_like_agent_prompt(&title));
     let task = service
         .store()
-        .create_task(title, notes, due_at, recurrence.as_deref())?;
+        .create_task(title, notes, due_at, recurrence.as_deref(), execute)?;
     Ok(ApiTask::from(&task))
 }
 

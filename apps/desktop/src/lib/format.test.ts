@@ -3,6 +3,7 @@ import {
   formatDue,
   formatRelative,
   greeting,
+  looksLikeAgentPrompt,
   pulseHeadline,
   recurrenceHint,
   schedulePreview,
@@ -14,6 +15,14 @@ describe("format helpers", () => {
     const now = Date.parse("2026-01-01T12:05:00Z");
     expect(formatRelative("2026-01-01T12:04:30Z", now)).toBe("just now");
     expect(formatRelative("2026-01-01T11:05:00Z", now)).toBe("1h ago");
+  });
+
+  it("recognizes request-style tasks as agent tasks", () => {
+    expect(
+      looksLikeAgentPrompt("can you get me the best stocks to buy in India every 2 mins"),
+    ).toBe(true);
+    expect(looksLikeAgentPrompt("What is the weather?")).toBe(true);
+    expect(looksLikeAgentPrompt("Buy milk")).toBe(false);
   });
 
   it("greets by time of day", () => {

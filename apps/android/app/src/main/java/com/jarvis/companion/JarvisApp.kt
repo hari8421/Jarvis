@@ -40,7 +40,11 @@ class JarvisApp : Application() {
             explicitNulls = false
         }
         val settings = SettingsStore(this, appScope)
-        val api = ApiClient(json = json, baseUrlProvider = { settings.settings.value.baseUrl })
+        val api = ApiClient(
+            json = json,
+            baseUrlProvider = { settings.settings.value.baseUrl },
+            tokenProvider = { settings.settings.value.bridgeToken },
+        )
 
         settingsStore = settings
         apiClient = api

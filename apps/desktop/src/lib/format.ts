@@ -13,6 +13,47 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
   return `${days}d ago`;
 }
 
+const AGENT_PROMPT_PREFIXES = [
+  "can you",
+  "could you",
+  "would you",
+  "will you",
+  "please ",
+  "what ",
+  "how ",
+  "why ",
+  "when ",
+  "where ",
+  "who ",
+  "which ",
+  "find ",
+  "get me",
+  "give me",
+  "tell me",
+  "show me",
+  "research ",
+  "summari",
+  "compare ",
+  "explain ",
+  "recommend",
+  "suggest ",
+  "look up",
+  "search for",
+  "fetch ",
+  "track ",
+  "monitor ",
+  "analy",
+  "calculate",
+];
+
+/** Mirror of Rust's task heuristic so manual and chat-created tasks agree. */
+export function looksLikeAgentPrompt(title: string): boolean {
+  const normalized = title.trim().toLowerCase().split(/\s+/).join(" ");
+  if (!normalized) return false;
+  if (normalized.includes("?")) return true;
+  return AGENT_PROMPT_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
+
 export function greeting(now: Date = new Date()): string {
   const hour = now.getHours();
   if (hour < 5) return "Working late. I'm here, sir.";

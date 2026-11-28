@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
+import { useTauriEvent } from "../hooks/useTauriEvent";
 import { api } from "../lib/api";
 import { greeting } from "../lib/format";
-import type { AttachmentContext, ChatMessage, ModelInfo } from "../types";
+import type { AttachmentContext, ChatMessage, ModelInfo, TaskRun } from "../types";
 
 interface Props {
   onActionsChanged: () => void;
@@ -70,6 +71,13 @@ export function ChatPanel({ onActionsChanged }: Props) {
   const [dragging, setDragging] = useState(false);
   const chatLogRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useTauriEvent<TaskRun>("jarvis-task-result", (run) => {
+    const content = run.error
+      ? `Scheduled task “${run.title}” failed: ${run.error}`
+      : `Scheduled task “${run.title}”:\n${run.output}`;
+    setMessages((current) => [...current, { role: "assistant", content }]);
+  });
 
   useEffect(() => {
     Promise.all([api.listModels(), api.getSettings()])

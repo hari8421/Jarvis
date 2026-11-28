@@ -90,6 +90,13 @@ data class Task(
     @SerialName("created_at")
     val createdAt: String,
     val recurrence: String? = null,
+    val execute: Boolean = false,
+    @SerialName("last_run_at")
+    val lastRunAt: String? = null,
+    @SerialName("last_output")
+    val lastOutput: String? = null,
+    @SerialName("last_error")
+    val lastError: String? = null,
 )
 
 @Serializable
@@ -99,6 +106,7 @@ data class CreateTaskRequest(
     @SerialName("due_at")
     val dueAt: String? = null,
     val recurrence: String? = null,
+    val execute: Boolean? = null,
 )
 
 @Serializable
@@ -195,6 +203,8 @@ data class SettingsDto(
     val bridgePort: Int? = null,
     @SerialName("bridge_expose_lan")
     val bridgeExposeLan: Boolean? = null,
+    @SerialName("bridge_token")
+    val bridgeToken: String? = null,
 )
 
 @Serializable

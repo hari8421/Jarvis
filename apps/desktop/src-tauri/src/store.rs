@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::AppError;
-use crate::models::{now_secs, ActionStatus, PendingAction, Reminder, Settings, Task};
+use crate::models::{
+    looks_like_agent_prompt, now_secs, truncate_chars, ActionStatus, PendingAction, Reminder,
+    Settings, Task, MAX_TASK_OUTPUT_CHARS,
+};
 use crate::schedule::Recurrence;
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, AppError> {
@@ -40,6 +43,24 @@ fn recurring_due(
     }
 }
 
+/// Older databases stored every task as a notification-only item. Mark the
+/// ones whose title is clearly a request so they start producing answers.
+fn migrate_agent_tasks(conn: &Connection) -> Result<(), AppError> {
+    let rows = {
+        let mut stmt = conn.prepare("SELECT id, title FROM tasks WHERE execute = 0")?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    for (id, title) in rows {
+        if looks_like_agent_prompt(&title) {
+            conn.execute("UPDATE tasks SET execute = 1 WHERE id = ?1", params![id])?;
+        }
+    }
+    Ok(())
+}
+
 pub struct Store {
     conn: Connection,
 }
@@ -61,7 +82,11 @@ impl Store {
                recurrence TEXT,
                completed INTEGER NOT NULL DEFAULT 0,
                created_at INTEGER NOT NULL,
-               updated_at INTEGER NOT NULL
+               updated_at INTEGER NOT NULL,
+               execute INTEGER NOT NULL DEFAULT 0,
+               last_run_at INTEGER,
+               last_output TEXT,
+               last_error TEXT
              );
              CREATE TABLE IF NOT EXISTS reminders (
                id TEXT PRIMARY KEY,
@@ -95,6 +120,24 @@ impl Store {
         if !has_column(&conn, "tasks", "recurrence")? {
             conn.execute_batch("ALTER TABLE tasks ADD COLUMN recurrence TEXT;")?;
         }
+        let execute_added = !has_column(&conn, "tasks", "execute")?;
+        if execute_added {
+            conn.execute_batch(
+                "ALTER TABLE tasks ADD COLUMN execute INTEGER NOT NULL DEFAULT 0;",
+            )?;
+        }
+        if !has_column(&conn, "tasks", "last_run_at")? {
+            conn.execute_batch("ALTER TABLE tasks ADD COLUMN last_run_at INTEGER;")?;
+        }
+        if !has_column(&conn, "tasks", "last_output")? {
+            conn.execute_batch("ALTER TABLE tasks ADD COLUMN last_output TEXT;")?;
+        }
+        if !has_column(&conn, "tasks", "last_error")? {
+            conn.execute_batch("ALTER TABLE tasks ADD COLUMN last_error TEXT;")?;
+        }
+        if execute_added {
+            migrate_agent_tasks(&conn)?;
+        }
         if !has_column(&conn, "reminders", "task_id")? {
             conn.execute_batch("ALTER TABLE reminders ADD COLUMN task_id TEXT;")?;
         }
@@ -108,6 +151,7 @@ impl Store {
 
     fn seed_settings(&self) -> Result<(), AppError> {
         let defaults = Settings::default();
+        let bridge_token = uuid::Uuid::new_v4().simple().to_string();
         let entries = [
             ("provider", defaults.provider),
             ("ollama_base_url", defaults.ollama_base_url),
@@ -119,6 +163,7 @@ impl Store {
             ("autostart", defaults.autostart.to_string()),
             ("bridge_port", defaults.bridge_port.to_string()),
             ("bridge_expose_lan", defaults.bridge_expose_lan.to_string()),
+            ("bridge_token", bridge_token),
         ];
         for (key, value) in entries {
             self.conn.execute(
@@ -157,10 +202,15 @@ impl Store {
             autostart: raw("autostart", "true").parse().unwrap_or(true),
             bridge_port: raw("bridge_port", "17890").parse().unwrap_or(17890),
             bridge_expose_lan: raw("bridge_expose_lan", "false").parse().unwrap_or(false),
+            bridge_token: raw("bridge_token", ""),
         })
     }
 
     pub fn update_settings(&mut self, settings: &Settings) -> Result<Settings, AppError> {
+        // The pairing token is generated locally and is never accepted from a
+        // settings payload. This prevents a LAN client from replacing the
+        // secret or turning off authentication.
+        let bridge_token = self.get_settings()?.bridge_token;
         let entries = [
             ("provider", settings.provider.clone()),
             ("ollama_base_url", settings.ollama_base_url.clone()),
@@ -172,6 +222,7 @@ impl Store {
             ("autostart", settings.autostart.to_string()),
             ("bridge_port", settings.bridge_port.to_string()),
             ("bridge_expose_lan", settings.bridge_expose_lan.to_string()),
+            ("bridge_token", bridge_token),
         ];
         let tx = self.conn.transaction()?;
         for (key, value) in entries {
@@ -195,12 +246,16 @@ impl Store {
             completed: row.get::<_, i64>(5)? != 0,
             created_at: row.get(6)?,
             updated_at: row.get(7)?,
+            execute: row.get::<_, i64>(8)? != 0,
+            last_run_at: row.get(9)?,
+            last_output: row.get(10)?,
+            last_error: row.get(11)?,
         })
     }
 
     pub fn list_tasks(&self) -> Result<Vec<Task>, AppError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at
+            "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at, execute, last_run_at, last_output, last_error
              FROM tasks ORDER BY completed ASC, created_at DESC",
         )?;
         let rows = stmt.query_map([], Self::task_from_row)?;
@@ -213,6 +268,7 @@ impl Store {
         notes: Option<String>,
         due_at: Option<i64>,
         recurrence: Option<&str>,
+        execute: bool,
     ) -> Result<Task, AppError> {
         let title = title.trim().to_string();
         if title.is_empty() {
@@ -230,10 +286,14 @@ impl Store {
             completed: false,
             created_at: now,
             updated_at: now,
+            execute,
+            last_run_at: None,
+            last_output: None,
+            last_error: None,
         };
         self.conn.execute(
-            "INSERT INTO tasks (id, title, notes, due_at, recurrence, completed, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7)",
+            "INSERT INTO tasks (id, title, notes, due_at, recurrence, completed, created_at, updated_at, execute)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8)",
             params![
                 task.id,
                 task.title,
@@ -241,15 +301,18 @@ impl Store {
                 task.due_at,
                 task.recurrence,
                 task.created_at,
-                task.updated_at
+                task.updated_at,
+                i64::from(task.execute)
             ],
         )?;
         Ok(task)
     }
 
-    /// Move a recurring task to its next occurrence. The expected due timestamp
-    /// prevents an old scan from advancing a task that was rescheduled meanwhile.
-    pub fn advance_recurring_task(
+    /// Move a recurring task to its next occurrence, or clear `due_at` for a
+    /// one-off task so it cannot fire again after the announcement TTL. The
+    /// expected due timestamp prevents an old scan from advancing a task that
+    /// was rescheduled meanwhile.
+    pub fn advance_task_after_due(
         &self,
         id: &str,
         expected_due: i64,
@@ -257,7 +320,7 @@ impl Store {
         let current: Option<Task> = self
             .conn
             .query_row(
-                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at, execute, last_run_at, last_output, last_error
                  FROM tasks WHERE id = ?1 AND completed = 0 AND due_at = ?2",
                 params![id, expected_due],
                 Self::task_from_row,
@@ -266,18 +329,52 @@ impl Store {
         let Some(task) = current else {
             return Ok(None);
         };
-        let Some(text) = task.recurrence.as_deref() else {
-            return Ok(None);
+        let next_due = match task.recurrence.as_deref() {
+            Some(text) => {
+                let rule = recurrence_rule(text)?;
+                Some(rule.advance_past(expected_due, now_secs()))
+            }
+            None => None,
         };
-        let rule = recurrence_rule(text)?;
-        let next_due = rule.advance_past(expected_due, now_secs());
-        self.conn.execute(
-            "UPDATE tasks SET due_at = ?2, updated_at = ?3 WHERE id = ?1 AND due_at = ?4",
+        let updated = self.conn.execute(
+            "UPDATE tasks SET due_at = ?2, updated_at = ?3 WHERE id = ?1 AND due_at = ?4 AND completed = 0",
             params![id, next_due, now_secs(), expected_due],
         )?;
+        if updated == 0 {
+            return Ok(None);
+        }
         self.conn
             .query_row(
-                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at, execute, last_run_at, last_output, last_error
+                 FROM tasks WHERE id = ?1",
+                params![id],
+                Self::task_from_row,
+            )
+            .optional()
+            .map_err(AppError::from)
+    }
+
+    /// Record the outcome of a scheduled agent run. Returns `None` when the
+    /// task was deleted while the model was working.
+    pub fn record_task_run(
+        &self,
+        id: &str,
+        output: Option<&str>,
+        error: Option<&str>,
+    ) -> Result<Option<Task>, AppError> {
+        let output = output.map(|value| truncate_chars(value, MAX_TASK_OUTPUT_CHARS));
+        let error = error.map(|value| truncate_chars(value, 2_000));
+        let count = self.conn.execute(
+            "UPDATE tasks SET last_run_at = ?2, last_output = ?3, last_error = ?4, updated_at = ?2
+             WHERE id = ?1",
+            params![id, now_secs(), output, error],
+        )?;
+        if count == 0 {
+            return Ok(None);
+        }
+        self.conn
+            .query_row(
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at, execute, last_run_at, last_output, last_error
                  FROM tasks WHERE id = ?1",
                 params![id],
                 Self::task_from_row,
@@ -297,7 +394,7 @@ impl Store {
         }
         self.conn
             .query_row(
-                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at FROM tasks WHERE id = ?1",
+                "SELECT id, title, notes, due_at, recurrence, completed, created_at, updated_at, execute, last_run_at, last_output, last_error FROM tasks WHERE id = ?1",
                 params![id],
                 Self::task_from_row,
             )
@@ -613,6 +710,95 @@ mod tests {
     }
 
     #[test]
+    fn agent_tasks_store_bounded_output_and_clear_one_shot_due_time() {
+        let store = test_store();
+        let now = now_secs();
+        let task = store
+            .create_task(
+                "Can you research the best stocks?".into(),
+                None,
+                Some(now - 10),
+                Some("every 5 minutes"),
+                true,
+            )
+            .expect("agent task");
+        assert!(task.execute);
+        assert!(task.due_at.unwrap_or(0) > now);
+
+        let due = now - 10;
+        store
+            .conn
+            .execute(
+                "UPDATE tasks SET due_at = ?2 WHERE id = ?1",
+                params![task.id, due],
+            )
+            .expect("force due task");
+        let advanced = store
+            .advance_task_after_due(&task.id, due)
+            .expect("advance task")
+            .expect("task still exists");
+        assert!(advanced.due_at.unwrap_or(0) > now);
+
+        let long_output = "x".repeat(MAX_TASK_OUTPUT_CHARS + 200);
+        let recorded = store
+            .record_task_run(&task.id, Some(&long_output), None)
+            .expect("record run")
+            .expect("task still exists");
+        assert_eq!(
+            recorded.last_output.expect("output").chars().count(),
+            MAX_TASK_OUTPUT_CHARS + "\n\n[truncated]".chars().count()
+        );
+        assert!(recorded.last_run_at.is_some());
+
+        let one_shot = store
+            .create_task("Check the weather".into(), None, Some(now - 5), None, true)
+            .expect("one-shot task");
+        let cleared = store
+            .advance_task_after_due(&one_shot.id, now - 5)
+            .expect("advance one-shot")
+            .expect("task still exists");
+        assert!(cleared.due_at.is_none());
+    }
+
+    #[test]
+    fn migrates_request_tasks_from_older_databases() {
+        let path = std::env::temp_dir().join(format!(
+            "jarvis-task-migration-{}.sqlite",
+            uuid::Uuid::new_v4().simple()
+        ));
+        {
+            let conn = Connection::open(&path).expect("old database");
+            conn.execute_batch(
+                "CREATE TABLE tasks (
+                   id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT,
+                   due_at INTEGER, recurrence TEXT, completed INTEGER NOT NULL DEFAULT 0,
+                   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+                 );
+                 INSERT INTO tasks (id, title, notes, due_at, recurrence, completed, created_at, updated_at)
+                 VALUES ('prompt', 'can you get me the best stocks every 2 mins', NULL, NULL, NULL, 0, 1, 1),
+                        ('chore', 'Buy milk', NULL, NULL, NULL, 0, 1, 1);",
+            )
+            .expect("seed old database");
+        }
+        let store = Store::open(path.clone()).expect("migrated store");
+        let tasks = store.list_tasks().expect("tasks");
+        assert!(tasks.iter().find(|task| task.id == "prompt").unwrap().execute);
+        assert!(!tasks.iter().find(|task| task.id == "chore").unwrap().execute);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn settings_updates_cannot_replace_the_bridge_token() {
+        let mut store = test_store();
+        let original = store.get_settings().expect("settings").bridge_token;
+        assert!(!original.is_empty());
+        let mut changed = store.get_settings().expect("settings");
+        changed.bridge_token = "attacker-token".into();
+        store.update_settings(&changed).expect("update settings");
+        assert_eq!(store.get_settings().expect("settings").bridge_token, original);
+    }
+
+    #[test]
     fn recurring_reminders_advance_without_becoming_delivered() {
         let store = test_store();
         let now = now_secs();
@@ -667,10 +853,10 @@ mod tests {
     fn deletes_tasks_in_any_state_with_linked_reminders() {
         let store = test_store();
         let open = store
-            .create_task("Open".into(), None, None, None)
+            .create_task("Open".into(), None, None, None, false)
             .expect("open task");
         let done = store
-            .create_task("Done".into(), None, None, None)
+            .create_task("Done".into(), None, None, None, false)
             .expect("done task");
         store.complete_task(&done.id).expect("complete task");
         store

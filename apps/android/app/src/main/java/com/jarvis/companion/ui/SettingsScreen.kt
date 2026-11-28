@@ -29,6 +29,9 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     var urlDraft by remember(state.settings.baseUrl) {
         mutableStateOf(state.settings.baseUrl)
     }
+    var tokenDraft by remember(state.settings.bridgeToken) {
+        mutableStateOf(state.settings.bridgeToken)
+    }
     var modelDraft by remember(state.settings.model) {
         mutableStateOf(state.settings.model)
     }
@@ -58,6 +61,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 Text(if (state.isTesting) "Testing..." else "Test connection")
             }
         }
+
+        OutlinedTextField(
+            value = tokenDraft,
+            onValueChange = { tokenDraft = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Bridge pairing token") },
+            supportingText = { Text("Required only when LAN exposure is enabled on the desktop hub.") },
+            singleLine = true,
+        )
+        TextButton(onClick = { viewModel.setBridgeToken(tokenDraft) }) { Text("Save token") }
 
         OutlinedTextField(
             value = modelDraft,
