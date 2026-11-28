@@ -15,7 +15,7 @@
         "label": "dock",
         "title": "JARVIS Dock",
         "width": 880,
-        "height": 160,
+        "height": 190,
         "resizable": false,
         "decorations": false,
         "transparent": true,

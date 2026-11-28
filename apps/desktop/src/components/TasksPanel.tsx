@@ -9,6 +9,8 @@ export function TasksPanel() {
   const [due, setDue] = useState("");
   const [recurrence, setRecurrence] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const refresh = () => {
     api
@@ -20,24 +22,44 @@ export function TasksPanel() {
   useEffect(refresh, []);
 
   const add = async () => {
-    if (!title.trim()) return;
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setError("Enter a task title first.");
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
     try {
       const dueAt = due ? new Date(due).toISOString() : undefined;
-      if (dueAt && Number.isNaN(Date.parse(dueAt))) return;
-      await api.createTask(title.trim(), undefined, dueAt, recurrence.trim() || undefined);
+      if (dueAt && Number.isNaN(Date.parse(dueAt))) {
+        throw new Error("That due time is not valid.");
+      }
+      const created = await api.createTask(
+        cleanTitle,
+        undefined,
+        dueAt,
+        recurrence.trim() || undefined,
+      );
+      setTasks((current) => [created, ...current.filter((task) => task.id !== created.id)]);
       setTitle("");
       setDue("");
       setRecurrence("");
-      setError("");
-      refresh();
+      setNotice(`Added “${cleanTitle}”.`);
+      void refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
     }
   };
 
   const complete = async (id: string) => {
     try {
       await api.completeTask(id);
+      setNotice("Task completed.");
+      setError("");
       refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -57,13 +79,19 @@ export function TasksPanel() {
           aria-label="New task"
           value={title}
           placeholder="Add a task…"
+          disabled={saving}
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") void add();
           }}
         />
-        <button type="button" className="button" onClick={() => void add()}>
-          Add
+        <button
+          type="button"
+          className="button"
+          disabled={saving || !title.trim()}
+          onClick={() => void add()}
+        >
+          {saving ? "Adding…" : "Add"}
         </button>
       </div>
       <div className="inline-form schedule-form">
@@ -73,6 +101,7 @@ export function TasksPanel() {
           aria-label="Task due time"
           type="datetime-local"
           value={due}
+          disabled={saving}
           onChange={(event) => setDue(event.target.value)}
         />
       </div>
@@ -82,6 +111,7 @@ export function TasksPanel() {
           id="task-repeat"
           aria-label="Task repeat schedule"
           value={recurrence}
+          disabled={saving}
           placeholder="every hour, daily, monthly, yearly…"
           onChange={(event) => setRecurrence(event.target.value)}
           onKeyDown={(event) => {
@@ -109,7 +139,10 @@ export function TasksPanel() {
           </li>
         ))}
       </ul>
-      {error && <p className="error">{error}</p>}
+      <p className="form-feedback" aria-live="polite">
+        {notice && <span className="success">{notice}</span>}
+        {error && <span className="error-text">{error}</span>}
+      </p>
     </section>
   );
 }

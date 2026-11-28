@@ -178,8 +178,11 @@ pub async fn get_news() -> CommandResult<Vec<api::ApiNewsItem>> {
 
 #[tauri::command]
 pub async fn scrape_url(url: String) -> CommandResult<ApiScrapeResult> {
-    let content = scrape::scrape(&url).await?;
-    Ok(ApiScrapeResult::from(&ScrapeResult { url, content }))
+    let document = scrape::fetch_document(&url, scrape::MAX_CHARS).await?;
+    Ok(ApiScrapeResult::from(&ScrapeResult {
+        url,
+        content: document.format(),
+    }))
 }
 
 #[tauri::command]

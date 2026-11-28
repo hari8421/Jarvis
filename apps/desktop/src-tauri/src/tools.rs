@@ -20,7 +20,7 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "web_search",
-            "Search the web for current information and return titles, URLs, and short snippets. Use this before answering questions about recent events, facts you are unsure about, prices, documentation, or anything the user asks you to look up.",
+            "Research the web across DuckDuckGo and Bing. Returns deduplicated titles, source domains, URLs, snippets, and readable highlights fetched from the top pages. Use this before answering questions about recent events, facts you are unsure about, prices, documentation, or anything the user asks you to look up.",
             json!({ "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 8 } }, "required": ["query"] }),
         ),
         spec(
@@ -30,7 +30,7 @@ pub fn tool_specs() -> Vec<Value> {
         ),
         spec(
             "scrape_url",
-            "Fetch and extract readable text from an http(s) URL (capped at 12000 characters).",
+            "Fetch an http(s) page and return its source URL, title, publication date, description, reading length, and clean readable article text (capped at 12000 characters). Prefer this over short snippets when the user wants details from a page.",
             json!({ "type": "object", "properties": { "url": { "type": "string" } }, "required": ["url"] }),
         ),
         spec(
@@ -132,7 +132,9 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
             let url = args["url"]
                 .as_str()
                 .ok_or_else(|| AppError::InvalidInput("scrape_url requires a url".into()))?;
-            scrape::scrape(url).await
+            Ok(scrape::fetch_document(url, scrape::MAX_CHARS)
+                .await?
+                .format())
         }
         "system_info" => Ok(serde_json::to_string_pretty(&system_info::get_system_info()?)?),
         "add_task" => {
