@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::AppError;
-use crate::{news, scrape, system_info, web_search, Service};
+use crate::{news, scrape, system_info, web_search, weather, Service};
 
 pub const MUTATING_TOOLS: &[&str] = &["add_task", "complete_task", "set_reminder", "open_url"];
 
@@ -22,6 +22,11 @@ pub fn tool_specs() -> Vec<Value> {
             "web_search",
             "Search the web for current information and return titles, URLs, and short snippets. Use this before answering questions about recent events, facts you are unsure about, prices, documentation, or anything the user asks you to look up.",
             json!({ "type": "object", "properties": { "query": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 8 } }, "required": ["query"] }),
+        ),
+        spec(
+            "get_weather",
+            "Get current weather and today's outlook for a city. Use this for weather, temperature, forecast, rain, or climate questions instead of web_search.",
+            json!({ "type": "object", "properties": { "city": { "type": "string" }, "units": { "type": "string", "enum": ["metric", "imperial"] } }, "required": ["city"] }),
         ),
         spec(
             "scrape_url",
@@ -108,6 +113,13 @@ pub async fn execute(service: &Service, name: &str, args: &Value) -> Result<Stri
         "get_news" => {
             let limit = args["limit"].as_u64().unwrap_or(5) as usize;
             Ok(news::top_headlines(limit).await)
+        }
+        "get_weather" => {
+            let city = args["city"]
+                .as_str()
+                .ok_or_else(|| AppError::InvalidInput("get_weather requires a city".into()))?;
+            let units = args["units"].as_str().unwrap_or("metric");
+            weather::lookup(city, units).await
         }
         "web_search" => {
             let query = args["query"]
@@ -205,6 +217,16 @@ mod tests {
             &json!({ "message": "Water", "recurrence": "every hour" })
         )
         .contains("(every hour)"));
+    }
+
+    #[test]
+    fn tool_specs_expose_weather() {
+        let spec = tool_specs()
+            .into_iter()
+            .find(|spec| spec["name"] == "get_weather")
+            .expect("get_weather spec");
+        assert!(spec["parameters"]["properties"]["city"].is_object());
+        assert!(!is_mutating("get_weather"));
     }
 
     #[test]

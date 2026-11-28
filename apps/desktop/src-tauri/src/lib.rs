@@ -13,6 +13,7 @@ mod system_info;
 mod tools;
 mod tray;
 mod web_search;
+mod weather;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 

@@ -13,6 +13,15 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
   return `${days}d ago`;
 }
 
+export function greeting(now: Date = new Date()): string {
+  const hour = now.getHours();
+  if (hour < 5) return "Working late. I'm here, sir.";
+  if (hour < 12) return "Good morning. JARVIS online.";
+  if (hour < 17) return "Good afternoon. Systems nominal.";
+  if (hour < 22) return "Good evening. I'm at your service.";
+  return "Good night. I'll keep watch.";
+}
+
 export function pulseHeadline(pulse: PulseItem | null): string {
   if (!pulse) return "JARVIS standing by";
   const firstLine = pulse.body.split("\n").find((line) => line.trim().length > 0) ?? pulse.title;

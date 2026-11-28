@@ -11,15 +11,16 @@ A personal assistant that lives at the bottom of your screen, learns with you, k
 | Capability | Description |
 | --- | --- |
 | **Always-available dock** | A transparent, always-on-top strip at the bottom of the screen that cycles through useful cards; a walking avatar crosses above it when something is due. |
-| **Walking avatar** | An original red-and-gold Iron Man–style armored helmet idles with a glow/scan animation and walks across the bottom of the screen with a message bubble, trail, and step animation when reminders or scheduled tasks are due. Expand **Settings → Test walk** to preview it. |
+| **Walking avatar** | An original red-and-gold armored assistant greets you on launch, breathes, turns its head, blinks, and walks with coordinated arm/leg swings when reminders or scheduled tasks are due. The dock portrait glows and scans; the walking figure has an aura, trail, and speech waves. Expand **Settings → Test walk** to preview it. |
 | **Chat with local models** | Auto-detects **Ollama** (`11434`) and **LM Studio** (`1234`), prefers the model currently loaded in the runner, and lets you switch models. |
 | **Tasks & reminders** | Create, complete, schedule, and review tasks. One-off and repeating schedules notify you and walk the avatar; creating them requires confirmation. Repeat phrases include `every 15 minutes`, `hourly`, `daily`, `weekly`, `monthly`, and `yearly`. |
 | **Learning companion** | Suggests a short learning prompt during each "system walk-through" pulse. |
 | **Tech news** | Pulls high-signal stories from the Hacker News API and summarizes them with your local model. |
 | **Web search** | Uses DuckDuckGo and Bing to find current answers, titles, links, and snippets before the model replies. Search results are treated as untrusted data. |
+| **Weather** | A dedicated `get_weather` tool uses Open-Meteo for current conditions and a two-day outlook, with metric/imperial units. Weather questions are answered directly instead of falling into a tool loop. |
 | **Web scraping** | Fetches a URL and extracts title, description, and readable text for the model; use it after a search when you need the full page. |
-| **Tool-using agent** | The local model can call tools (`web_search`, `news`, `scrape`, `list_tasks`, `add_task`, `set_reminder`, etc.). Mutating tools require an explicit confirmation. |
-| **Collapsible settings** | The Settings card starts collapsed so the dashboard stays uncluttered; expand it when you need to change the model, bridge, or avatar. |
+| **Tool-using agent** | The local model can call tools (`web_search`, `get_weather`, `news`, `scrape`, `list_tasks`, `add_task`, `set_reminder`, etc.). Mutating tools require an explicit confirmation. Repeated read-tool calls are blocked and the agent falls back to the data it already gathered. |
+| **Clean dashboard** | A two-column workspace keeps chat central and groups approvals, schedules, signal, and settings into a compact side rail. Settings starts collapsed. |
 | **Android companion** | Native Kotlin app using the same local bridge: chat, tasks, reminders, news, settings. |
 | **Boot launch** | Desktop autostart via Tauri plugin; Android re-arms reminders after boot. |
 
@@ -94,7 +95,7 @@ Production bundle:
 npm run tauri build
 ```
 
-The dock starts at the bottom center. Click it to open the dashboard. Use `⌘/Ctrl + Shift + J` to toggle the dashboard. If LM Studio is open with a model loaded, that model is selected automatically. **Settings** starts collapsed — expand it to confirm the model override, bridge, or avatar options.
+The dock starts at the bottom center and greets you by time of day. Click it to open the dashboard. Use `⌘/Ctrl + Shift + J` to toggle the dashboard. If LM Studio is open with a model loaded, that model is selected automatically. **Settings** starts collapsed — expand it to confirm the model override, bridge, or avatar options.
 
 ### Android
 

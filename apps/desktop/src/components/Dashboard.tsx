@@ -3,7 +3,7 @@ import avatar from "../assets/jarvis-avatar.png";
 import { usePulse } from "../hooks/usePulse";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import { api } from "../lib/api";
-import { pulseHeadline } from "../lib/format";
+import { greeting, pulseHeadline } from "../lib/format";
 import type { PendingAction } from "../types";
 import { ActionsPanel } from "./ActionsPanel";
 import { ChatPanel } from "./ChatPanel";
@@ -34,25 +34,36 @@ export function Dashboard() {
     <main className="dashboard-shell">
       <header className="dashboard-head glass">
         <div className="brand">
-          <img src={avatar} alt="" />
+          <div className="brand-avatar">
+            <img src={avatar} alt="" />
+            <span className="brand-orbit" aria-hidden="true" />
+          </div>
           <div>
+            <span className="eyebrow">Local-first assistant</span>
             <h1>JARVIS</h1>
-            <span>Local-first assistant</span>
+            <p className="brand-greeting">{greeting()}</p>
           </div>
         </div>
-        <div className="head-pulse">{pulseHeadline(pulse)}</div>
-        <button type="button" className="chip" onClick={hide}>
+        <div className="head-status">
+          <span className="status-pill"><i /> Online</span>
+          <span className="head-pulse">{pulseHeadline(pulse)}</span>
+        </div>
+        <button type="button" className="chip chip-quiet" onClick={hide}>
           Hide
         </button>
       </header>
 
       <div className="dashboard-grid">
-        <ChatPanel onActionsChanged={refreshActions} />
-        <TasksPanel />
-        <ActionsPanel actions={actions} refresh={refreshActions} />
-        <RemindersPanel />
-        <NewsPanel />
-        <SettingsPanel />
+        <div className="primary-column">
+          <ChatPanel onActionsChanged={refreshActions} />
+        </div>
+        <div className="secondary-column">
+          <ActionsPanel actions={actions} refresh={refreshActions} />
+          <TasksPanel />
+          <RemindersPanel />
+          <NewsPanel />
+          <SettingsPanel />
+        </div>
       </div>
     </main>
   );

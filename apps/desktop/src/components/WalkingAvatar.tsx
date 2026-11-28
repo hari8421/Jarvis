@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import avatar from "../assets/jarvis-avatar.png";
 import type { WalkEvent } from "../types";
+import { AvatarFigure } from "./AvatarFigure";
 
 interface Props {
   event: WalkEvent | null;
@@ -36,10 +36,8 @@ export function WalkingAvatar({ event, onDone }: Props) {
           <span className="walk-message">{event.message}</span>
         </div>
         <div className="walk-figure">
-          <span className="walk-aura" aria-hidden="true" />
-          <img src={avatar} alt="" />
+          <AvatarFigure walking speaking />
           <span className="walk-trail" aria-hidden="true" />
-          <span className="walk-shadow" />
         </div>
       </div>
     </div>

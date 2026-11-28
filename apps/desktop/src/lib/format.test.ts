@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { formatDue, formatRelative, pulseHeadline } from "./format";
+import { formatDue, formatRelative, greeting, pulseHeadline } from "./format";
 
 describe("format helpers", () => {
   it("formats relative time in compact form", () => {
     const now = Date.parse("2026-01-01T12:05:00Z");
     expect(formatRelative("2026-01-01T12:04:30Z", now)).toBe("just now");
     expect(formatRelative("2026-01-01T11:05:00Z", now)).toBe("1h ago");
+  });
+
+  it("greets by time of day", () => {
+    expect(greeting(new Date(2026, 0, 1, 8))).toBe("Good morning. JARVIS online.");
+    expect(greeting(new Date(2026, 0, 1, 19))).toBe("Good evening. I'm at your service.");
   });
 
   it("builds a short dock headline from a pulse", () => {

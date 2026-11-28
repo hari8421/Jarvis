@@ -4,7 +4,7 @@ import { usePulse } from "../hooks/usePulse";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import { useWalk } from "../hooks/useWalk";
 import { api } from "../lib/api";
-import { pulseHeadline } from "../lib/format";
+import { greeting, pulseHeadline } from "../lib/format";
 import type { PendingAction } from "../types";
 import { WalkingAvatar } from "./WalkingAvatar";
 
@@ -13,6 +13,12 @@ export function BottomDock() {
   const { current: walk, dismiss } = useWalk();
   const [actionCount, setActionCount] = useState(0);
   const [notice, setNotice] = useState("");
+  const [showGreeting, setShowGreeting] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowGreeting(false), 7000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     api
@@ -35,7 +41,8 @@ export function BottomDock() {
     }
   };
 
-  const headline = notice || (walk ? `${walk.title}: ${walk.message}` : pulseHeadline(pulse));
+  const headline = notice
+    || (walk ? `${walk.title}: ${walk.message}` : showGreeting ? greeting() : pulseHeadline(pulse));
 
   return (
     <div className="dock-shell" data-tauri-drag-region>

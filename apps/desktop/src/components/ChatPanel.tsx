@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
+import { greeting } from "../lib/format";
 import type { ChatMessage, ModelInfo } from "../types";
 
 interface Props {
@@ -7,7 +8,12 @@ interface Props {
 }
 
 export function ChatPanel({ onActionsChanged }: Props) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      role: "assistant",
+      content: `${greeting()} Ask me for weather, news, web research, tasks, or reminders.`,
+    },
+  ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
